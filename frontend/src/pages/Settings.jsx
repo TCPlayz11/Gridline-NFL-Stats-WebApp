@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, LogOut, Sun, Moon, Palette, Check } from "lucide-react";
+import { LogOut, Sun, Moon, Palette, Check, ChevronDown, Sparkles, Eye, EyeOff } from "lucide-react";
 import PageHeader from "../components/gridline/PageHeader";
 import TeamBadge from "../components/gridline/TeamBadge";
 import { useApp } from "../context/AppContext";
@@ -9,7 +10,10 @@ import { toast } from "sonner";
 const DIVISIONS = ["AFC East", "AFC North", "AFC South", "AFC West", "NFC East", "NFC North", "NFC South", "NFC West"];
 
 export default function Settings() {
-  const { user, setUser, favoriteTeam, setFavoriteTeam, theme, setTheme, teams } = useApp();
+  const { user, setUser, favoriteTeam, setFavoriteTeam, theme, setTheme, teams, anthropicKey, setAnthropicKey } = useApp();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [keyInput, setKeyInput] = useState(anthropicKey || "");
+  const [showKey, setShowKey] = useState(false);
 
   const grouped = DIVISIONS.map((d) => {
     const [conf, div] = d.split(" ");
@@ -26,9 +30,14 @@ export default function Settings() {
     }
   };
 
+  const saveKey = () => {
+    setAnthropicKey(keyInput);
+    toast.success(keyInput.trim() ? "AI enabled — check the dock" : "AI disabled");
+  };
+
   return (
     <div>
-      <PageHeader eyebrow="Preferences" title="Settings" accent="#8E8E93" />
+      <PageHeader eyebrow="Preferences" title="Settings" accent={theme === "team" ? "#FFFFFF" : "#8E8E93"} />
 
       {/* Account */}
       <div className="px-5">
@@ -38,9 +47,7 @@ export default function Settings() {
               {user.picture ? (
                 <img src={user.picture} alt="" className="w-14 h-14 rounded-full object-cover" />
               ) : (
-                <div className="w-14 h-14 rounded-full bg-neutral-200 flex items-center justify-center font-display font-bold">
-                  {user.name?.[0]}
-                </div>
+                <div className="w-14 h-14 rounded-full bg-neutral-200 flex items-center justify-center font-display font-bold">{user.name?.[0]}</div>
               )}
               <div className="flex-1 min-w-0">
                 <div className="font-display font-bold truncate">{user.name}</div>
@@ -67,7 +74,7 @@ export default function Settings() {
 
       {/* Theme */}
       <div className="px-5 mt-6">
-        <div className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>Theme</div>
+        <div className="team-hero-sub text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>Theme</div>
         <div className="ios-card p-2 grid grid-cols-3 gap-2" data-testid="theme-picker">
           <ThemeChip active={theme === "light"} onClick={() => setTheme("light")} icon={<Sun size={16} />} label="Light" testid="theme-light" />
           <ThemeChip active={theme === "dark"} onClick={() => setTheme("dark")} icon={<Moon size={16} />} label="Dark" testid="theme-dark" />
@@ -77,11 +84,11 @@ export default function Settings() {
 
       {/* Favorite team */}
       <div className="px-5 mt-6">
-        <div className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>Favorite team</div>
+        <div className="team-hero-sub text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>Favorite team</div>
         <div className="space-y-4" data-testid="favorite-picker">
           {grouped.map((g) => (
             <div key={g.d}>
-              <div className="text-[11px] font-semibold px-1 mb-1.5" style={{ color: "var(--grid-text-2)" }}>{g.d}</div>
+              <div className="team-hero-sub text-[11px] font-semibold px-1 mb-1.5" style={{ color: "var(--grid-text-2)" }}>{g.d}</div>
               <div className="grid grid-cols-4 gap-2">
                 {g.list.map((t) => {
                   const active = favoriteTeam === t.id;
@@ -109,6 +116,58 @@ export default function Settings() {
         </div>
       </div>
 
+      {/* Advanced (buried) */}
+      <div className="px-5 mt-6">
+        <button
+          onClick={() => setAdvancedOpen((v) => !v)}
+          data-testid="advanced-toggle"
+          className="tap ios-card w-full p-3 flex items-center justify-between"
+        >
+          <div className="team-hero-sub text-sm font-semibold" style={{ color: "var(--grid-text-2)" }}>Advanced</div>
+          <ChevronDown size={16} style={{ color: "var(--grid-text-2)", transform: advancedOpen ? "rotate(180deg)" : "rotate(0)", transition: "transform 200ms" }} />
+        </button>
+        {advancedOpen && (
+          <div className="ios-card p-4 mt-2" data-testid="advanced-panel">
+            <div className="flex items-center gap-2 mb-1">
+              <Sparkles size={14} color="#FF2D55" />
+              <div className="font-display font-bold text-sm">Bring back Gridline AI</div>
+            </div>
+            <p className="text-xs mb-3" style={{ color: "var(--grid-text-2)" }}>
+              Paste your own <b>Anthropic API key</b> (starts with <code>sk-ant-</code>). It&apos;s stored only in this browser and sent straight to Anthropic. Get one at <span style={{ color: "#007AFF" }}>console.anthropic.com</span>. Works forever, independent of Emergent.
+            </p>
+            <div className="flex gap-2">
+              <div className="flex-1 flex items-center gap-2 ios-card px-3">
+                <input
+                  data-testid="anthropic-key-input"
+                  type={showKey ? "text" : "password"}
+                  value={keyInput}
+                  onChange={(e) => setKeyInput(e.target.value)}
+                  placeholder="sk-ant-…"
+                  className="flex-1 bg-transparent outline-none text-sm py-2 font-mono"
+                  autoComplete="off"
+                />
+                <button onClick={() => setShowKey((v) => !v)} data-testid="toggle-key-visibility" className="tap">
+                  {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+              <button
+                onClick={saveKey}
+                data-testid="save-anthropic-key"
+                className="tap px-4 rounded-full text-xs font-bold"
+                style={{ background: "#FF2D55", color: "#fff" }}
+              >
+                Save
+              </button>
+            </div>
+            {anthropicKey && (
+              <div className="text-[11px] mt-2 flex items-center gap-1" style={{ color: "#34C759" }}>
+                <Check size={12} /> AI enabled — a sparkle tab is now in your dock
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="h-8" />
     </div>
   );
@@ -120,11 +179,7 @@ function ThemeChip({ active, onClick, icon, label, testid }) {
       onClick={onClick}
       data-testid={testid}
       className="tap py-3 rounded-2xl flex flex-col items-center gap-1 font-semibold text-sm transition"
-      style={
-        active
-          ? { background: "var(--accent-soft)", color: "var(--accent)" }
-          : { color: "var(--grid-text-2)" }
-      }
+      style={active ? { background: "var(--accent-soft)", color: "var(--accent)" } : { color: "var(--grid-text-2)" }}
     >
       {icon}
       <span>{label}</span>

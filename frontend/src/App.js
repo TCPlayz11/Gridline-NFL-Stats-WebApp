@@ -7,6 +7,10 @@ import Compare from "./pages/Compare";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import AuthCallback from "./pages/AuthCallback";
+import PlayerSearch from "./pages/PlayerSearch";
+import PlayerDetail from "./pages/PlayerDetail";
+import TeamDetail from "./pages/TeamDetail";
+import Assistant from "./pages/Assistant";
 import AppShell from "./components/gridline/AppShell";
 import { Toaster } from "sonner";
 import "./index.css";
@@ -25,6 +29,10 @@ function AppRouter() {
         <Route path="/leaders" element={<Leaders />} />
         <Route path="/compare" element={<Compare />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/search" element={<PlayerSearch />} />
+        <Route path="/player/:id" element={<PlayerDetail />} />
+        <Route path="/team/:id" element={<TeamDetail />} />
+        <Route path="/ai" element={<Assistant />} />
       </Route>
       <Route path="/login" element={<Login />} />
     </Routes>

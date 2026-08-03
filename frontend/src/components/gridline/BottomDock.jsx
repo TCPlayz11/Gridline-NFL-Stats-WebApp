@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Home as HomeIcon, Trophy, BarChart3, Radio } from "lucide-react";
+import { Home as HomeIcon, Trophy, BarChart3, Radio, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { useApp } from "../../context/AppContext";
 
@@ -10,14 +10,18 @@ const BASE_TABS = [
   { to: "/compare", label: "Compare", icon: BarChart3, color: "#AF52DE", testid: "tab-compare" },
 ];
 
+const AI_TAB = { to: "/ai", label: "AI", icon: Sparkles, color: "#FF2D55", testid: "tab-ai" };
+
 export default function BottomDock() {
   const location = useLocation();
-  const { theme, teams, favoriteTeam } = useApp();
+  const { theme, teams, favoriteTeam, anthropicKey } = useApp();
   const teamMode = theme === "team";
   const favTeam = teams.find((t) => t.id === favoriteTeam);
   const teamColor = favTeam?.primary || "#007AFF";
 
-  const tabs = BASE_TABS.map((t) => (teamMode ? { ...t, color: teamColor } : t));
+  const list = [...BASE_TABS];
+  if (anthropicKey) list.push(AI_TAB);
+  const tabs = list.map((t) => (teamMode ? { ...t, color: teamColor } : t));
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
@@ -40,10 +44,7 @@ export default function BottomDock() {
                   <motion.span
                     layoutId="dock-active"
                     className="absolute inset-0 mx-1 rounded-full"
-                    style={{
-                      background: `${t.color}22`,
-                      boxShadow: `0 0 24px ${t.color}55`,
-                    }}
+                    style={{ background: `${t.color}22`, boxShadow: `0 0 24px ${t.color}55` }}
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}

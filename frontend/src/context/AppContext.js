@@ -5,6 +5,7 @@ const AppContext = createContext(null);
 
 const THEME_KEY = "gridline-theme";
 const FAV_KEY = "gridline-favorite";
+const AI_KEY = "gridline-anthropic-key";
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -16,6 +17,9 @@ export function AppProvider({ children }) {
     localStorage.getItem(THEME_KEY) || "light"
   );
   const [teams, setTeams] = useState([]);
+  const [anthropicKey, setAnthropicKeyState] = useState(
+    localStorage.getItem(AI_KEY) || ""
+  );
 
   useEffect(() => {
     fetchTeams().then(setTeams).catch(() => {});
@@ -42,10 +46,8 @@ export function AppProvider({ children }) {
       .finally(() => setLoadingUser(false));
   }, []);
 
-  // Apply theme to <html>
   useEffect(() => {
     const root = document.documentElement;
-    // Base color scheme: team theme uses light base
     root.setAttribute("data-theme", theme === "dark" ? "dark" : theme === "team" ? "team" : "light");
 
     if (theme === "team") {
@@ -54,7 +56,7 @@ export function AppProvider({ children }) {
         root.style.setProperty("--accent", t.primary);
         root.style.setProperty("--accent-2", t.secondary);
         root.style.setProperty("--accent-soft", hexToRgba(t.primary, 0.14));
-        root.style.setProperty("--accent-tint", hexToRgba(t.primary, 0.06));
+        root.style.setProperty("--accent-tint", hexToRgba(t.primary, 0.08));
       }
     } else {
       root.style.setProperty("--accent", "#007AFF");
@@ -92,17 +94,24 @@ export function AppProvider({ children }) {
     [user]
   );
 
+  const setAnthropicKey = useCallback((key) => {
+    const trimmed = (key || "").trim();
+    if (trimmed) {
+      localStorage.setItem(AI_KEY, trimmed);
+    } else {
+      localStorage.removeItem(AI_KEY);
+    }
+    setAnthropicKeyState(trimmed);
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
-        user,
-        setUser,
-        loadingUser,
-        favoriteTeam,
-        setFavoriteTeam,
-        theme,
-        setTheme,
+        user, setUser, loadingUser,
+        favoriteTeam, setFavoriteTeam,
+        theme, setTheme,
         teams,
+        anthropicKey, setAnthropicKey,
       }}
     >
       {children}

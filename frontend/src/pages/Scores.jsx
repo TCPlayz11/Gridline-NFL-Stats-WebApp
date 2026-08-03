@@ -5,21 +5,31 @@ import TeamBadge from "../components/gridline/TeamBadge";
 import { fetchGames } from "../lib/api";
 import { useApp } from "../context/AppContext";
 
+const SEASON_TYPES = [
+  { v: 1, label: "Pre", weeks: 4 },
+  { v: 2, label: "Reg", weeks: 18 },
+  { v: 3, label: "Post", weeks: 5 },
+];
+
 export default function Scores() {
   const [games, setGames] = useState([]);
   const [filter, setFilter] = useState("all");
+  const [seasontype, setSeasontype] = useState(2);
+  const [week, setWeek] = useState(null); // null = current
   const { favoriteTeam, theme, teams } = useApp();
   const fav = teams.find((t) => t.id === favoriteTeam);
   const accent = theme === "team" && fav ? fav.primary : "#FF9500";
 
   useEffect(() => {
-    fetchGames().then(setGames).catch(() => {});
-    // Poll ESPN every 20s for live updates
+    const params = {};
+    if (week) params.week = week;
+    if (seasontype) params.seasontype = seasontype;
+    fetchGames(params).then(setGames).catch(() => setGames([]));
     const iv = setInterval(() => {
-      fetchGames().then(setGames).catch(() => {});
+      fetchGames(params).then(setGames).catch(() => {});
     }, 20000);
     return () => clearInterval(iv);
-  }, []);
+  }, [week, seasontype]);
 
   const filtered = games.filter((g) => {
     if (filter === "live") return g.status === "LIVE";
@@ -28,23 +38,62 @@ export default function Scores() {
     return true;
   });
 
+  const st = SEASON_TYPES.find((s) => s.v === seasontype) || SEASON_TYPES[1];
+  const weeks = Array.from({ length: st.weeks }, (_, i) => i + 1);
+
   return (
     <div>
-      <PageHeader eyebrow="Scoreboard" title="Scores" accent={accent} />
+      <PageHeader eyebrow="Scoreboard" title="Scores" accent={theme === "team" && fav ? "#FFFFFF" : accent} />
+
+      <div className="px-5 mb-3">
+        <div className="seg" data-testid="season-type">
+          {SEASON_TYPES.map((s) => (
+            <button
+              key={s.v}
+              data-active={seasontype === s.v}
+              onClick={() => { setSeasontype(s.v); setWeek(null); }}
+              data-testid={`seasontype-${s.v}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-5 mb-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" data-testid="week-picker">
+          <button
+            data-active={week === null}
+            onClick={() => setWeek(null)}
+            data-testid="week-now"
+            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border"
+            style={week === null
+              ? { background: accent, color: "#fff", borderColor: accent }
+              : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+          >
+            Now
+          </button>
+          {weeks.map((w) => (
+            <button
+              key={w}
+              data-active={week === w}
+              onClick={() => setWeek(w)}
+              data-testid={`week-${w}`}
+              className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border"
+              style={week === w
+                ? { background: accent, color: "#fff", borderColor: accent }
+                : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+            >
+              W{w}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="px-5 mb-4">
         <div className="seg" data-testid="scores-filter">
-          {[
-            ["all", "All"],
-            ["live", "Live"],
-            ["final", "Final"],
-            ["upcoming", "Upcoming"],
-          ].map(([k, l]) => (
-            <button
-              key={k}
-              data-active={filter === k}
-              onClick={() => setFilter(k)}
-              data-testid={`filter-${k}`}
-            >
+          {[["all", "All"], ["live", "Live"], ["final", "Final"], ["upcoming", "Upcoming"]].map(([k, l]) => (
+            <button key={k} data-active={filter === k} onClick={() => setFilter(k)} data-testid={`filter-${k}`}>
               {l}
             </button>
           ))}

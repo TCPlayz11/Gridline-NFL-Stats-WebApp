@@ -10,9 +10,12 @@ export const api = axios.create({
 
 export const fetchTeams = () => api.get("/nfl/teams").then((r) => r.data);
 export const fetchStandings = () => api.get("/nfl/standings").then((r) => r.data);
-export const fetchGames = () => api.get("/nfl/games").then((r) => r.data);
+export const fetchGames = (params) => api.get("/nfl/games", { params }).then((r) => r.data);
 export const fetchLeaders = (cat) => api.get(`/nfl/leaders/${cat}`).then((r) => r.data);
 export const fetchFunStats = () => api.get("/nfl/fun-stats").then((r) => r.data);
+export const fetchTeamDetail = (id) => api.get(`/nfl/team/${id}`).then((r) => r.data);
+export const searchPlayers = (q) => api.get(`/nfl/players/search`, { params: { q } }).then((r) => r.data);
+export const fetchPlayer = (id) => api.get(`/nfl/players/${id}`).then((r) => r.data);
 
 export const me = () => api.get("/auth/me").then((r) => r.data);
 export const exchangeSession = (session_id) =>

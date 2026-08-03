@@ -43,20 +43,39 @@ body {
   --grid-border: rgba(255,255,255,0.08);
 }
 
-/* Team-color theme: subtle tint over light base */
+/* Team-color theme: bold, noticeable gradient wash across the whole app */
 [data-theme="team"] {
-  --grid-bg: var(--accent-tint, #F2F2F7);
+  --grid-bg: #F2F2F7;
   --grid-surface: #FFFFFF;
-  --grid-border: var(--accent-soft, rgba(0,0,0,0.06));
+  --grid-border: rgba(0,0,0,0.06);
 }
 [data-theme="team"] body {
   background:
-    radial-gradient(120% 60% at 50% 0%, var(--accent-soft, transparent) 0%, transparent 60%),
-    linear-gradient(180deg, var(--accent-tint, #F2F2F7) 0%, #F2F2F7 60%);
+    linear-gradient(180deg,
+      var(--accent, #007AFF) 0%,
+      var(--accent, #007AFF) 22%,
+      var(--accent-2, #AF52DE) 45%,
+      rgba(242,242,247,0.92) 72%,
+      #F2F2F7 100%
+    );
   background-attachment: fixed;
 }
 [data-theme="team"] .phone-shell {
   background: transparent;
+}
+/* In team theme, the top of the page sits on the strong gradient — make big titles white for contrast */
+[data-theme="team"] .team-hero-title,
+[data-theme="team"] .team-hero-eyebrow,
+[data-theme="team"] .team-hero-sub {
+  color: #FFFFFF !important;
+}
+[data-theme="team"] .team-hero-icon {
+  background: rgba(255,255,255,0.18) !important;
+  backdrop-filter: blur(10px);
+}
+[data-theme="team"] .team-hero-icon svg { color: #FFFFFF !important; }
+[data-theme="team"] .ios-card {
+  box-shadow: 0 12px 40px rgba(0,0,0,0.14);
 }
 
 @layer base {

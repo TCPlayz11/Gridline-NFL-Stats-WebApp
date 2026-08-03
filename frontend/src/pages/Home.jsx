@@ -17,7 +17,6 @@ export default function Home() {
   useEffect(() => {
     fetchGames().then(setGames).catch(() => {});
     fetchFunStats().then(setFun).catch(() => {});
-    // Poll for live updates every 20s
     const iv = setInterval(() => {
       fetchGames().then(setGames).catch(() => {});
     }, 20000);
@@ -28,19 +27,18 @@ export default function Home() {
   const live = games.find((g) => g.status === "LIVE");
   const upcomingFav = games.find((g) => (g.home === favoriteTeam || g.away === favoriteTeam));
   const greeting = user ? `Hey, ${user.name.split(" ")[0]}` : "Hey, fan";
-  const eyebrowColor = theme === "team" && fav ? fav.primary : "#007AFF";
+  const eyebrowColor = theme === "team" && fav ? "#FFFFFF" : "#007AFF";
 
   return (
     <div>
-      <PageHeader eyebrow="Gridline" title={greeting} accent={eyebrowColor} />
+      <PageHeader eyebrow="Gridline" title={greeting} accent={eyebrowColor} showSearch />
 
-      {/* Favorite team card */}
       {fav && (
         <div className="px-5">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="ios-card p-5 flex items-center gap-4"
+            className="ios-card"
             data-testid="favorite-team-card"
             style={{
               background: `linear-gradient(135deg, ${fav.primary} 0%, ${fav.secondary} 120%)`,
@@ -48,19 +46,18 @@ export default function Home() {
               border: "none",
             }}
           >
-            <TeamBadge team={fav} size={56} />
-            <div className="flex-1">
-              <div className="text-xs opacity-80 font-semibold uppercase tracking-wider">Your team</div>
-              <div className="font-display text-2xl font-bold leading-tight">{fav.city} {fav.name}</div>
-            </div>
-            <Link to="/settings" className="text-xs bg-white/20 rounded-full px-3 py-1.5 font-semibold" data-testid="change-team-link">
-              Change
+            <Link to={`/team/${fav.id}`} className="tap p-5 flex items-center gap-4 block">
+              <TeamBadge team={fav} size={56} />
+              <div className="flex-1">
+                <div className="text-xs opacity-80 font-semibold uppercase tracking-wider">Your team · tap for deep dive</div>
+                <div className="font-display text-2xl font-bold leading-tight">{fav.city} {fav.name}</div>
+              </div>
+              <ChevronRight size={22} className="opacity-70" />
             </Link>
           </motion.div>
         </div>
       )}
 
-      {/* Featured live game */}
       {live && (
         <div className="px-5 mt-4">
           <Link to="/scores" className="block tap">
@@ -77,7 +74,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* Upcoming fav team game if no live */}
       {!live && upcomingFav && (
         <div className="px-5 mt-4">
           <div className="ios-card p-5" data-testid="upcoming-fav-card">
@@ -97,12 +93,11 @@ export default function Home() {
         </div>
       )}
 
-      {/* Fun stat badges */}
       <div className="mt-6">
         <div className="px-5 flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Flame size={16} color={theme === "team" && fav ? fav.primary : "#FF9500"} />
-            <h2 className="font-display text-lg font-bold">Around the league</h2>
+            <Flame size={16} color={theme === "team" && fav ? "#FFFFFF" : "#FF9500"} />
+            <h2 className="team-hero-sub font-display text-lg font-bold">Around the league</h2>
           </div>
         </div>
         <div className="flex gap-3 px-5 overflow-x-auto no-scrollbar pb-2" data-testid="fun-stats-scroll">
@@ -129,12 +124,11 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Quick links */}
       <div className="px-5 mt-6 grid grid-cols-2 gap-3" data-testid="quick-links">
         <QuickLink to="/scores" label="Live scores" color="#FF9500" desc="Watch games in real time" />
         <QuickLink to="/leaders" label="Stat leaders" color="#34C759" desc="Top passers, rushers, receivers" />
         <QuickLink to="/compare" label="Compare teams" color="#AF52DE" desc="Head to head visualized" />
-        <QuickLink to="/settings" label="Settings" color="#007AFF" desc="Team, theme, and account" />
+        <QuickLink to="/search" label="Player search" color="#007AFF" desc="Find any active NFL player" />
       </div>
     </div>
   );
