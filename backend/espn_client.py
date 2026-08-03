@@ -3,14 +3,7 @@ import httpx
 import time
 import asyncio
 from typing import Optional
-from nfl_data import (
-    TEAMS,
-    team_by_id,
-    standings_full as mock_standings,
-    games_enriched as mock_games,
-    LEADERS as MOCK_LEADERS,
-    fun_stats as mock_fun_stats,
-)
+from nfl_data import TEAMS, team_by_id
 
 ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
 ESPN_WEB = "https://site.web.api.espn.com/apis"
@@ -53,7 +46,7 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
     if year: params["year"] = year
     data = await _get_json(f"{ESPN_BASE}/scoreboard", params=params or None)
     if not data or not data.get("events"):
-        return mock_games() if not params else []
+        return []
     games = []
     for i, ev in enumerate(data["events"]):
         try:
@@ -92,8 +85,6 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
             })
         except Exception:
             continue
-    if not games and not params:
-        return mock_games()
     return games
 
 
@@ -104,7 +95,7 @@ async def espn_standings(year: Optional[int] = None):
         params["season"] = year
     data = await _get_json(f"https://site.api.espn.com/apis/v2/sports/football/nfl/standings", params=params or None, ttl=60)
     if not data or not data.get("children"):
-        return mock_standings() if not year else []
+        return []
     entries = []
     total_games = 0
     for conf in data["children"]:
@@ -134,8 +125,8 @@ async def espn_standings(year: Optional[int] = None):
                 "papg": round(pa / games, 1) if games else 0,
             })
     if total_games == 0:
-        return mock_standings() if not year else entries
-    return entries if entries else (mock_standings() if not year else [])
+        return entries
+    return entries
 
 
 # ---------- leaders ----------
@@ -171,6 +162,10 @@ async def espn_fun_stats():
     st = await espn_standings()
     if not st:
         return None
+    # If the season hasn't started yet (all teams 0-0), no meaningful "leaders" — return nothing
+    games_played = sum(x["wins"] + x["losses"] for x in st)
+    if games_played == 0:
+        return []
     by_diff = sorted(st, key=lambda x: -x["diff"])
     by_offense = sorted(st, key=lambda x: -x["ppg"])
     by_defense = sorted(st, key=lambda x: x["papg"])

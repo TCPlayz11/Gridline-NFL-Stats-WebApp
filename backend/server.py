@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from datetime import datetime, timezone, timedelta
 
-from nfl_data import TEAMS, team_by_id, LEADERS, fun_stats as mock_fun_stats
+from nfl_data import TEAMS, team_by_id
 from espn_client import (
     espn_games, espn_standings, espn_leaders, espn_fun_stats,
     espn_team_detail, espn_team_roster, espn_team_schedule, espn_team_injuries,
@@ -169,31 +169,15 @@ async def get_games(week: Optional[int] = None, seasontype: Optional[int] = None
 
 @api_router.get("/nfl/leaders/{category}")
 async def get_leaders(category: str, year: Optional[int] = None):
-    if category not in LEADERS:
+    if category not in {"passing", "rushing", "receiving"}:
         raise HTTPException(status_code=404, detail="Unknown category")
     live = await espn_leaders(category, year=year)
-    if live:
-        return live
-    enriched = [{**row, "team_info": team_by_id(row["team"])} for row in LEADERS[category]]
-    return enriched
+    return live or []
 
 
 @api_router.get("/nfl/fun-stats")
 async def get_fun_stats():
-    live = await espn_fun_stats()
-    if live:
-        top_passer = LEADERS["passing"][0]
-        top_rusher = LEADERS["rushing"][0]
-        live.extend([
-            {"label": "Hot QB of the week", "value": f"{top_passer['td']} TDs",
-             "team": top_passer["team"], "team_info": team_by_id(top_passer["team"]),
-             "player": top_passer["name"], "accent": "purple"},
-            {"label": "Rushing king", "value": f"{top_rusher['yds']} yds",
-             "team": top_rusher["team"], "team_info": team_by_id(top_rusher["team"]),
-             "player": top_rusher["name"], "accent": "orange"},
-        ])
-        return live
-    return [{**fs, "team_info": team_by_id(fs["team"])} for fs in mock_fun_stats()]
+    return await espn_fun_stats() or []
 
 
 # Team deep dive
@@ -304,7 +288,7 @@ async def ai_chat(payload: ChatIn, x_anthropic_key: Optional[str] = Header(None)
 
 @api_router.get("/")
 async def root():
-    return {"app": "Gridline", "status": "ok", "source": "espn+mock-fallback"}
+    return {"app": "Gridline", "status": "ok", "source": "espn"}
 
 
 app.include_router(api_router)

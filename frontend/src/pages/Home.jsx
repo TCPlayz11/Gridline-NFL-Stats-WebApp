@@ -135,7 +135,14 @@ export default function Home() {
             <h2 className="team-hero-sub font-display text-lg font-bold">Around the league</h2>
           </div>
         </div>
-        <div className="flex gap-3 px-5 overflow-x-auto no-scrollbar pb-2" data-testid="fun-stats-scroll">
+        {fun.length === 0 ? (
+          <div className="px-5">
+            <div className="ios-card p-5 text-sm text-center" data-testid="fun-stats-empty" style={{ color: "var(--grid-text-2)" }}>
+              Season hasn&apos;t kicked off yet. Check back after Week 1.
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-3 px-5 overflow-x-auto no-scrollbar pb-2" data-testid="fun-stats-scroll">
           {fun.map((f, i) => {
             const c = ACCENTS[f.accent] || "#007AFF";
             return (
@@ -156,7 +163,8 @@ export default function Home() {
               </motion.div>
             );
           })}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="px-5 mt-6 grid grid-cols-2 gap-3" data-testid="quick-links">
