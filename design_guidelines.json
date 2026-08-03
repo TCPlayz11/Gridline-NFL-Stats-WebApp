@@ -1,0 +1,116 @@
+{
+  "app_name": "Gridline",
+  "design_philosophy": "A fun, energetic, colorful mobile-first NFL stats dashboard. It breaks the 'corporate spreadsheet' look of typical sports apps by leveraging an iOS-native aesthetic, bright vibrant accents, generous spacing, and playful elements like medals and iMessage-style chat.",
+  "theme_strategy": {
+    "mode": "light_default_with_dark_toggle",
+    "primary_surface": "Light mode uses #F2F2F7 (classic iOS grouped background). Dark mode uses #000000 with #1C1C1E for cards.",
+    "card_surface": "Pure white (#FFFFFF) in light mode, softly rounded with highly diffuse, low-opacity shadows to separate from the background."
+  },
+  "typography": {
+    "heading_font": "Poppins",
+    "body_font": "Inter",
+    "rules": {
+      "h1": "text-3xl sm:text-4xl font-bold tracking-tight text-slate-900",
+      "h2": "text-2xl sm:text-3xl font-semibold tracking-tight text-slate-800",
+      "h3": "text-xl font-semibold text-slate-800",
+      "body": "text-base leading-relaxed text-slate-600",
+      "labels": "text-xs font-medium uppercase tracking-wider text-slate-500",
+      "numbers": "font-semibold tracking-tighter"
+    }
+  },
+  "colors": {
+    "background": {
+      "light": "#F2F2F7",
+      "dark": "#000000"
+    },
+    "surface": {
+      "light": "#FFFFFF",
+      "dark": "#1C1C1E"
+    },
+    "ios_system_accents": {
+      "blue": "#007AFF",
+      "purple": "#AF52DE",
+      "orange": "#FF9500",
+      "green": "#34C759",
+      "pink": "#FF2D55",
+      "red": "#FF3B30"
+    },
+    "text": {
+      "primary": "#000000",
+      "secondary": "#8E8E93",
+      "dark_primary": "#FFFFFF",
+      "dark_secondary": "#EBEBF5"
+    }
+  },
+  "visual_enhancers": {
+    "shadows": {
+      "card_soft": "shadow-[0_8px_30px_rgb(0,0,0,0.04)]",
+      "floating_dock": "shadow-[0_20px_40px_rgb(0,0,0,0.1)]"
+    },
+    "radii": {
+      "cards": "rounded-3xl",
+      "dock": "rounded-full",
+      "inner_elements": "rounded-2xl",
+      "buttons": "rounded-full"
+    },
+    "glassmorphism": {
+      "dock_light": "bg-white/70 backdrop-blur-2xl border-t border-white/40",
+      "dock_dark": "bg-[#1C1C1E]/70 backdrop-blur-2xl border-t border-white/10"
+    }
+  },
+  "layouts": {
+    "spacing_system": "Generous. Use p-6 or p-8 for card interiors. gap-6 between major layout sections.",
+    "mobile_first": "Max-width wrapper (md:max-w-md mx-auto) to simulate a mobile app on desktop, stretching full screen on actual mobile devices. Hide scrollbars where possible.",
+    "bottom_dock": "Fixed at the bottom, floating 16px to 24px above the screen edge, pill-shaped, containing 5 uniformly spaced icons. Active state gets a glowing colored background behind the icon, not just a color change."
+  },
+  "components": {
+    "floating_tab_bar": "Custom implementation. Do NOT use standard flat bottom nav. Use a pill shape (rounded-full), frosted glass backdrop-blur, floating margin-bottom. Active tab needs a colorful glow.",
+    "segmented_control": "For Standings tab (e.g., AFC / NFC). iOS style: pill-shaped container with a sliding active indicator.",
+    "live_indicator": "A small pulsing red dot (#FF3B30) next to the word 'LIVE' for ongoing games. Use Framer Motion or CSS animation (`animate-pulse`).",
+    "medals": "For Top 3 Leaders. 1st: Gold (#FFD700) or Yellow, 2nd: Silver (#C0C0C0) or Gray, 3rd: Bronze (#CD7F32) or Orange. Use visual badges or glowing borders.",
+    "chat_bubbles": "iMessage style. User messages: solid iOS Blue (#007AFF) with white text, aligned right. AI messages: Gray (#E5E5EA) with black text, aligned left. Rounded corners with one sharp corner indicating direction.",
+    "charts": "Recharts. Rendered inline within AI chat or on the Compare tab. Remove grid lines, use smooth curves (monotone), hide axis lines to keep it clean. Color bars/lines using iOS system accents."
+  },
+  "motion": {
+    "transitions": "Smooth and native-feeling. Use `transition-all duration-300 ease-out`.",
+    "tab_switch": "Fade and slightly scale up content on tab change.",
+    "micro_interactions": "Active states on buttons should slightly scale down (active:scale-95)."
+  },
+  "accessibility": {
+    "contrast": "Ensure white text on iOS Blue meets 4.5:1. Use darker shades of system colors if necessary for text.",
+    "testing": "All interactive elements must have `data-testid` (e.g., `data-testid='tab-home'`, `data-testid='chat-send-btn'`)."
+  },
+  "media": {
+    "images": [
+      {
+        "url": "https://images.unsplash.com/photo-1640693316735-3fe5ee2de856?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTV8MHwxfHNlYXJjaHw0fHxhbWVyaWNhbiUyMGZvb3RiYWxsJTIwcGxheWVyJTIwYWN0aW9ufGVufDB8fHx8MTc4NTcyMTk1NXww&ixlib=rb-4.1.0&q=85",
+        "description": "Football player catching ball - Use for featured news or Home greeting card header",
+        "category": "Hero / Feature"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1557174949-3b1f5b2e8fac?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwyfHxhbWVyaWNhbiUyMGZvb3RiYWxsJTIwc3RhZGl1bXxlbnwwfHx8fDE3ODU3MjE5NTV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Aerial stadium - Use for background texture or team banner",
+        "category": "Background"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1665413811870-5b29a250f64a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwyfHxzcG9ydHMlMjBmYW4lMjBjaGVlcmluZ3xlbnwwfHx8fDE3ODU3MjE5NTV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Crowd cheering - Use for social/community highlights",
+        "category": "Community"
+      }
+    ],
+    "icons": "Use `lucide-react`. Ensure stroke-width is 2 or 2.5 for a bold, readable iOS feel."
+  },
+  "universal_guidelines_for_main_agent": [
+    "NEVER create generic flat interfaces. E1 mandates iOS native PWA feel: heavy blur, large border-radii, and generous padding.",
+    "Do NOT use pure transparent backgrounds for the floating nav. It MUST have a backdrop-blur and a semi-transparent background (bg-white/70 or bg-white/80) to maintain legibility.",
+    "Avoid the standard Shadcn UI Card 'boxiness'. Override Shadcn cards to use `rounded-3xl` and borderless soft shadows `shadow-[0_8px_30px_rgb(0,0,0,0.04)]`.",
+    "Ensure the layout mimics a mobile screen even on desktop (e.g., center the main view within a 430px wide container with a phone-like border on desktop, full width on mobile).",
+    "Use distinct iOS system colors for different app sections (Home: Blue, Scores: Orange, Standings: Green, Compare: Purple, AI: Pink).",
+    "AI Assistant chat should feature client-side generated Recharts. Keep charts clean: no messy axes, remove gridlines, use smooth rounded bars.",
+    "Include `data-testid` on ALL tabs, buttons, inputs, and major containers.",
+    "Do NOT center align text paragraphs. Keep left alignment for readability.",
+    "Use `framer-motion` for page transitions and micro-interactions (like the pulsing live dot).",
+    "Mocked data is fine but make it look real (real player names, real team names like Patriots). Default favorite team: Patriots.",
+    "Use .js/.jsx extensions for React files as per project setup, DO NOT create .tsx files."
+  ]
+}
