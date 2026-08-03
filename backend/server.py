@@ -17,8 +17,16 @@ from nfl_data import TEAMS, team_by_id
 from espn_client import (
     espn_games, espn_standings, espn_leaders, espn_fun_stats,
     espn_team_detail, espn_team_roster, espn_team_schedule, espn_team_injuries,
-    espn_search_players, espn_player_detail,
+    espn_search_players, espn_player_detail, espn_weekly_stars,
 )
+
+# Currently wired: espn. Other sources listed in Settings fall back to espn silently.
+SUPPORTED_SOURCES = {"espn"}
+
+
+def _source_from(request: Request) -> str:
+    src = request.headers.get("X-Stat-Source", "espn").lower()
+    return src if src in SUPPORTED_SOURCES else "espn"
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -183,6 +191,14 @@ async def get_fun_stats():
     result = await espn_fun_stats()
     if not result:
         return {"cards": [], "source_year": None}
+    return result
+
+
+@api_router.get("/nfl/weekly-stars")
+async def get_weekly_stars():
+    result = await espn_weekly_stars()
+    if not result:
+        return {"stars": [], "season_year": None, "season_type": None, "week": None}
     return result
 
 

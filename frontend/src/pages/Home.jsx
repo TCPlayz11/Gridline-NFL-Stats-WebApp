@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ChevronRight, Flame, Star } from "lucide-react";
+import { ChevronRight, Flame, Star, Trophy } from "lucide-react";
 import PageHeader from "../components/gridline/PageHeader";
 import TeamBadge from "../components/gridline/TeamBadge";
 import FavoritePlayerCard from "../components/gridline/FavoritePlayerCard";
-import { fetchGames, fetchFunStats, fetchPlayer } from "../lib/api";
+import { fetchGames, fetchFunStats, fetchPlayer, fetchWeeklyStars } from "../lib/api";
 import { useApp } from "../context/AppContext";
 
 const ACCENTS = { blue: "#007AFF", purple: "#AF52DE", orange: "#FF9500", green: "#34C759", pink: "#FF2D55" };
@@ -14,11 +14,13 @@ export default function Home() {
   const { user, favoriteTeam, teams, theme, favoritePlayers } = useApp();
   const [games, setGames] = useState([]);
   const [fun, setFun] = useState({ cards: [], source_year: null });
+  const [stars, setStars] = useState({ stars: [], season_year: null, season_type: null, week: null });
   const [playerStats, setPlayerStats] = useState({});
 
   useEffect(() => {
     fetchGames().then(setGames).catch(() => {});
     fetchFunStats().then(setFun).catch(() => setFun({ cards: [], source_year: null }));
+    fetchWeeklyStars().then(setStars).catch(() => {});
     const iv = setInterval(() => {
       fetchGames().then(setGames).catch(() => {});
     }, 20000);
@@ -176,12 +178,95 @@ export default function Home() {
         )}
       </div>
 
-      <div className="px-5 mt-6 grid grid-cols-2 gap-3" data-testid="quick-links">
-        <QuickLink to="/scores" label="Live scores" color="#FF9500" desc="Watch games in real time" />
-        <QuickLink to="/leaders" label="Stat leaders" color="#34C759" desc="Top passers, rushers, receivers" />
+      <div className="px-5 mt-6" data-testid="weekly-stars-section">
+        <div className="flex items-center gap-2 mb-3">
+          <Trophy size={16} color={theme === "team" && fav ? "#FFFFFF" : "#FFCC00"} fill={theme === "team" && fav ? "rgba(255,255,255,0.2)" : "#FFCC0033"} />
+          <h2 className="team-hero-sub font-display text-lg font-bold">This week&apos;s stars</h2>
+          {stars.season_year && (
+            <span
+              data-testid="weekly-stars-week"
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+              style={{ background: "rgba(120,120,128,0.14)", color: "var(--grid-text-2)" }}
+            >
+              {starsWeekLabel(stars)}
+            </span>
+          )}
+        </div>
+        {stars.stars.length === 0 ? (
+          <div className="ios-card p-5 text-sm text-center" data-testid="weekly-stars-empty" style={{ color: "var(--grid-text-2)" }}>
+            No completed games yet. Star performances will land here after Week 1.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3" data-testid="weekly-stars-list">
+            {stars.stars.map((s, i) => {
+              const c = ACCENTS[s.accent] || "#007AFF";
+              const bg = s.team_info
+                ? `linear-gradient(135deg, ${s.team_info.primary}22 0%, var(--grid-surface) 70%)`
+                : `linear-gradient(160deg, ${c}18, var(--grid-surface))`;
+              const inner = (
+                <div
+                  className="ios-card p-4 flex items-center gap-4"
+                  data-testid={`weekly-star-${i}`}
+                  style={{ background: bg }}
+                >
+                  <div
+                    className="w-14 h-14 rounded-full shrink-0 overflow-hidden flex items-center justify-center"
+                    style={{ background: s.team_info?.primary || c }}
+                  >
+                    {s.headshot ? (
+                      <img src={s.headshot} alt={s.player} className="w-full h-full object-cover" />
+                    ) : (
+                      <TeamBadge team={s.team_info} size={44} />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: c }}>
+                      {s.category}
+                    </div>
+                    <div className="font-display text-lg font-bold leading-tight truncate">{s.player}</div>
+                    <div className="text-[11px] flex items-center gap-1.5" style={{ color: "var(--grid-text-2)" }}>
+                      {s.position && <span className="font-semibold">{s.position}</span>}
+                      {s.position && s.team_info && <span>·</span>}
+                      {s.team_info && <span>{s.team_info.abbr}</span>}
+                    </div>
+                    {s.line && (
+                      <div className="text-[10px] mt-0.5 truncate" data-testid={`weekly-star-line-${i}`} style={{ color: "var(--grid-text-2)" }}>
+                        {s.line}
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <div className="font-display text-2xl font-bold tabular-nums leading-none">{s.value}</div>
+                    <div className="text-[10px] font-semibold mt-1" style={{ color: "var(--grid-text-2)" }}>{s.unit}</div>
+                  </div>
+                </div>
+              );
+              return s.player_id ? (
+                <Link key={i} to={`/player/${s.player_id}`} className="tap block">{inner}</Link>
+              ) : (
+                <div key={i}>{inner}</div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
+}
+
+function starsWeekLabel(s) {
+  const parts = [];
+  if (s.season_type === 3) {
+    // Postseason rounds
+    const round = { 1: "Wild Card", 2: "Divisional", 3: "Conference Championship", 4: "Pro Bowl", 5: "Super Bowl" }[s.week];
+    if (round) parts.push(round);
+  } else if (s.season_type === 1) {
+    if (s.week) parts.push(`Preseason Week ${s.week}`);
+  } else {
+    if (s.week) parts.push(`Week ${s.week}`);
+  }
+  if (s.season_year) parts.push(String(s.season_year));
+  return parts.join(" · ") || "Latest";
 }
 
 function pickHeadlineStat(playerDetail) {
@@ -210,17 +295,5 @@ function GameRow({ team, score }) {
       </div>
       <div className="font-display text-3xl font-bold tabular-nums">{score}</div>
     </div>
-  );
-}
-
-function QuickLink({ to, label, color, desc }) {
-  return (
-    <Link to={to} className="tap ios-card p-4 block" style={{ background: `linear-gradient(150deg, ${color}18, var(--grid-surface))` }}>
-      <div className="text-[11px] font-bold uppercase tracking-wider mb-1" style={{ color }}>Go</div>
-      <div className="font-display text-lg font-bold leading-tight">{label}</div>
-      <div className="text-xs mt-1 flex items-center gap-1" style={{ color: "var(--grid-text-2)" }}>
-        {desc} <ChevronRight size={12} />
-      </div>
-    </Link>
   );
 }

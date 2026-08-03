@@ -362,6 +362,113 @@ async def espn_fun_stats():
     }
 
 
+# ---------- weekly stars ----------
+_STAR_CATS = {
+    "passingYards":  {"label": "PASS YDS", "unit": "YDS", "accent": "blue"},
+    "rushingYards":  {"label": "RUSH YDS", "unit": "YDS", "accent": "orange"},
+    "receivingYards":{"label": "REC YDS",  "unit": "YDS", "accent": "purple"},
+}
+
+
+def _stars_from_scoreboard(data: dict):
+    """Pull top individual performers from the leaders list on each completed game."""
+    if not data or not data.get("events"):
+        return None
+    completed = [e for e in data["events"] if (e.get("status") or {}).get("type", {}).get("state") == "post"]
+    if not completed:
+        return None
+    by_cat: dict = {k: [] for k in _STAR_CATS}
+    for ev in completed:
+        comp = (ev.get("competitions") or [{}])[0]
+        for cat in comp.get("leaders") or []:
+            name = cat.get("name")
+            if name not in _STAR_CATS:
+                continue
+            for l in cat.get("leaders") or []:
+                try:
+                    val = float(l.get("value") or 0)
+                except Exception:
+                    val = 0
+                ath = l.get("athlete") or {}
+                pos = ((ath.get("position") or {}).get("abbreviation")) or None
+                hs = ath.get("headshot")
+                head = hs if isinstance(hs, str) else (hs.get("href") if isinstance(hs, dict) else None)
+                # Team id can be on the leader or on the athlete
+                team_id = None
+                lt = l.get("team") or {}
+                if lt.get("id"):
+                    team_id = str(lt["id"])
+                elif (ath.get("team") or {}).get("id"):
+                    team_id = str(ath["team"]["id"])
+                team_abbr = ESPN_TEAM_ID_TO_ABBR.get(team_id) if team_id else (lt.get("abbreviation"))
+                by_cat[name].append({
+                    "value": val,
+                    "display": l.get("displayValue") or "",
+                    "player": ath.get("displayName") or ath.get("fullName") or "",
+                    "player_id": str(ath.get("id")) if ath.get("id") is not None else None,
+                    "position": pos,
+                    "headshot": head,
+                    "team_abbr": team_abbr,
+                })
+    stars = []
+    for name, meta in _STAR_CATS.items():
+        rows = by_cat.get(name) or []
+        if not rows:
+            continue
+        top = max(rows, key=lambda r: r["value"])
+        if top["value"] <= 0 or not top["player"]:
+            continue
+        team_info = _team(top["team_abbr"]) if top["team_abbr"] else None
+        stars.append({
+            "category": meta["label"],
+            "accent": meta["accent"],
+            "value": int(top["value"]),
+            "unit": meta["unit"],
+            "line": top["display"],  # e.g. "27/43, 295 YDS, 2 TD, 2 INT"
+            "player": top["player"],
+            "player_id": top["player_id"],
+            "position": top["position"],
+            "headshot": top["headshot"],
+            "team_info": team_info,
+        })
+    if not stars:
+        return None
+    season = data.get("season") or {}
+    week = data.get("week") or {}
+    return {
+        "stars": stars,
+        "season_year": season.get("year"),
+        "season_type": season.get("type"),
+        "week": week.get("number"),
+    }
+
+
+async def espn_weekly_stars():
+    """Top passing / rushing / receiving performances from the most recent completed slate."""
+    # 1) Current scoreboard — works during in-season
+    live = await _get_json(f"{ESPN_BASE}/scoreboard", ttl=60)
+    result = _stars_from_scoreboard(live) if live else None
+    if result:
+        return result
+
+    # 2) Offseason fallback: walk back through recent playoffs then regular season
+    y = _current_season_year()
+    for target in (y, y - 1):
+        # Postseason: Super Bowl=5, ConfChamp=3, Divisional=2, WildCard=1 (ESPN uses 1..5 skipping bye)
+        for wk in (5, 4, 3, 2, 1):
+            data = await _get_json(f"{ESPN_BASE}/scoreboard", params={"dates": target, "seasontype": 3, "week": wk}, ttl=3600)
+            result = _stars_from_scoreboard(data) if data else None
+            if result:
+                return result
+        # Regular season weeks
+        for wk in range(18, 0, -1):
+            data = await _get_json(f"{ESPN_BASE}/scoreboard", params={"dates": target, "seasontype": 2, "week": wk}, ttl=3600)
+            result = _stars_from_scoreboard(data) if data else None
+            if result:
+                return result
+    return None
+
+
 # ---------- team detail ----------
 async def espn_team_detail(team_id: str):
     t = _team(team_id)

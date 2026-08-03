@@ -31,9 +31,18 @@ Mobile-first NFL stats web app with an iOS-native look, floating frosted-glass t
 - data-testid on all major interactive elements.
 
 ## Backlog / next
-- **P1** Real NFL data source (SportsDataIO adapter behind `nfl_data.py` interface).
-- **P1** Confetti / haptic-style feedback on favorite-team win.
-- **P2** AI can render tables of players (not just charts).
-- **P2** Weekly picks / matchup previews screen.
-- **P2** Push-style notifications for live games (in-app banner while browsing).
-- **P2** Team profile deep-dive (roster, schedule, injuries).
+- **P1** Standings page (division-by-division table view).
+- **P1** Playoff Picture grid (who's in / who's out) once regular season starts.
+- **P1** Player Watch / Fav Player Alerts (milestone toasts).
+- **P1** Real SportsDataIO adapter behind existing X-Stat-Source header interface.
+- **P2** Compare Historical (year picker on Player Compare).
+- **P2** Career Stats toggle on Player profile.
+- **P2** Recent Searches pre-fill.
+- **P2** Deploy Guide In Settings.
+- **P2** iOS Splash Screen.
+- **P2** Team History Ribbon on player profiles.
+- **P2** Confetti / haptic feedback on favorite-team win.
+- **P2** Refactor: remove dead `/app/backend/nfl_data.py` mock data, split `server.py` into a dedicated NFL router.
+
+## Changelog (append newest)
+- **2026-02-04** — Added **This Week's Stars** on Home. New endpoint `GET /api/nfl/weekly-stars` pulls top passing / rushing / receiving performances from the latest completed slate (walks back through postseason → regular season during offseason). Card links to player profile, shows headshot + team + full stat line (e.g. "27/43, 295 YDS, 2 TD, 2 INT"). Removed the "Live scores" and "Stat leaders" QuickLink buttons from Home (bottom dock already covers those). Label formats postseason rounds by name (Wild Card / Divisional / Conference Championship / Pro Bowl / Super Bowl) instead of "Playoffs Week N".

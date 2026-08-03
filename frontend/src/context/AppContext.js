@@ -8,6 +8,25 @@ const FAV_KEY = "gridline-favorite";
 const AI_KEY = "gridline-anthropic-key";
 const FAV_PLAYERS_KEY = "gridline-fav-players";
 const TZ_KEY = "gridline-timezone";
+const STAT_SOURCE_KEY = "gridline-stat-source";
+const STAT_KEY_PREFIX = "gridline-stat-key-";
+
+export const STAT_SOURCES = [
+  { id: "espn",         label: "ESPN (default)",  free: true,  needsKey: false, url: null,
+    note: "Free, unofficial. Most complete for the money — currently wired up." },
+  { id: "sportsdataio", label: "SportsDataIO",    free: false, needsKey: true,
+    url: "https://sportsdata.io/developers/api-documentation/nfl",
+    note: "Paid; industry standard live feed. Ships in a future update." },
+  { id: "apisports",    label: "API-Sports NFL",  free: true,  needsKey: true,
+    url: "https://api-sports.io/documentation/nfl/v1",
+    note: "Free tier (100 req/day). Ships in a future update." },
+  { id: "sportradar",   label: "SportRadar",      free: false, needsKey: true,
+    url: "https://developer.sportradar.com/football/reference/nfl-overview",
+    note: "Enterprise-grade. Ships in a future update." },
+  { id: "mysports",     label: "MySportsFeeds",   free: true,  needsKey: true,
+    url: "https://www.mysportsfeeds.com/data-feeds/api-docs/",
+    note: "Free tier for non-commercial. Ships in a future update." },
+];
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -21,6 +40,15 @@ export function AppProvider({ children }) {
     catch { return []; }
   });
   const [timezone, setTimezoneState] = useState(localStorage.getItem(TZ_KEY) || "America/New_York");
+  const [statSource, setStatSourceState] = useState(localStorage.getItem(STAT_SOURCE_KEY) || "espn");
+  const [statKeys, setStatKeysState] = useState(() => {
+    const out = {};
+    STAT_SOURCES.forEach((s) => {
+      const v = localStorage.getItem(STAT_KEY_PREFIX + s.id);
+      if (v) out[s.id] = v;
+    });
+    return out;
+  });
 
   useEffect(() => {
     fetchTeams().then(setTeams).catch(() => {});
@@ -115,6 +143,26 @@ export function AppProvider({ children }) {
     localStorage.setItem(TZ_KEY, tz);
   }, []);
 
+  const setStatSource = useCallback((src) => {
+    setStatSourceState(src);
+    localStorage.setItem(STAT_SOURCE_KEY, src);
+  }, []);
+
+  const setStatKey = useCallback((src, key) => {
+    setStatKeysState((prev) => {
+      const next = { ...prev };
+      const trimmed = (key || "").trim();
+      if (trimmed) {
+        next[src] = trimmed;
+        localStorage.setItem(STAT_KEY_PREFIX + src, trimmed);
+      } else {
+        delete next[src];
+        localStorage.removeItem(STAT_KEY_PREFIX + src);
+      }
+      return next;
+    });
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -125,6 +173,8 @@ export function AppProvider({ children }) {
         anthropicKey, setAnthropicKey,
         favoritePlayers, togglePlayerFavorite, isPlayerFavorited,
         timezone, setTimezone,
+        statSource, setStatSource,
+        statKeys, setStatKey,
       }}
     >
       {children}

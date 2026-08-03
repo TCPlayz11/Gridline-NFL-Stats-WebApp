@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { LogOut, Sun, Moon, Palette, Check, ChevronDown, Sparkles, Eye, EyeOff, Clock } from "lucide-react";
+import { LogOut, Sun, Moon, Palette, Check, ChevronDown, Sparkles, Eye, EyeOff, Clock, Database, ExternalLink } from "lucide-react";
 import PageHeader from "../components/gridline/PageHeader";
 import TeamBadge from "../components/gridline/TeamBadge";
-import { useApp } from "../context/AppContext";
+import { useApp, STAT_SOURCES } from "../context/AppContext";
 import { logout } from "../lib/api";
 import { toast } from "sonner";
 import { TIMEZONES } from "../lib/timezone";
@@ -11,10 +11,11 @@ import { TIMEZONES } from "../lib/timezone";
 const DIVISIONS = ["AFC East", "AFC North", "AFC South", "AFC West", "NFC East", "NFC North", "NFC South", "NFC West"];
 
 export default function Settings() {
-  const { user, setUser, favoriteTeam, setFavoriteTeam, theme, setTheme, teams, anthropicKey, setAnthropicKey, timezone, setTimezone } = useApp();
+  const { user, setUser, favoriteTeam, setFavoriteTeam, theme, setTheme, teams, anthropicKey, setAnthropicKey, timezone, setTimezone, statSource, setStatSource, statKeys, setStatKey } = useApp();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [keyInput, setKeyInput] = useState(anthropicKey || "");
   const [showKey, setShowKey] = useState(false);
+  const [statKeyInputs, setStatKeyInputs] = useState({ ...statKeys });
 
   const grouped = DIVISIONS.map((d) => {
     const [conf, div] = d.split(" ");
@@ -152,6 +153,67 @@ export default function Settings() {
         </button>
         {advancedOpen && (
           <div className="ios-card p-4 mt-2" data-testid="advanced-panel">
+            {/* Stat source picker */}
+            <div className="flex items-center gap-2 mb-1">
+              <Database size={14} color="#34C759" />
+              <div className="font-display font-bold text-sm">Stat source</div>
+            </div>
+            <p className="text-xs mb-3" style={{ color: "var(--grid-text-2)" }}>
+              ESPN is used by default (free, no key). You can pick a different provider — some features may not work depending on which one you choose. Keys stay in this browser only.
+            </p>
+            <div className="space-y-2" data-testid="stat-source-picker">
+              {STAT_SOURCES.map((s) => {
+                const active = statSource === s.id;
+                return (
+                  <div key={s.id} className="rounded-2xl border p-3" style={{ borderColor: active ? "var(--accent)" : "var(--grid-border)", background: active ? "var(--accent-soft)" : "transparent" }}>
+                    <button
+                      onClick={() => { setStatSource(s.id); toast.success(`Stat source: ${s.label}`); }}
+                      data-testid={`stat-source-${s.id}`}
+                      className="tap w-full flex items-center justify-between text-left"
+                    >
+                      <div>
+                        <div className="font-display font-bold text-sm flex items-center gap-2">
+                          {s.label}
+                          {s.free && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: "#34C75922", color: "#34C759" }}>FREE</span>}
+                          {active && <Check size={13} color="var(--accent)" />}
+                        </div>
+                        <div className="text-[11px] mt-0.5" style={{ color: "var(--grid-text-2)" }}>{s.note}</div>
+                      </div>
+                      {s.url && (
+                        <a href={s.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="tap w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: "rgba(120,120,128,0.14)" }} data-testid={`stat-link-${s.id}`}>
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </button>
+                    {active && s.needsKey && (
+                      <div className="flex gap-2 mt-2">
+                        <input
+                          data-testid={`stat-key-input-${s.id}`}
+                          type="password"
+                          value={statKeyInputs[s.id] || ""}
+                          onChange={(e) => setStatKeyInputs((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                          placeholder={`${s.label} API key`}
+                          className="flex-1 bg-white/70 rounded-full px-3 py-2 text-xs font-mono outline-none"
+                          autoComplete="off"
+                        />
+                        <button
+                          onClick={() => { setStatKey(s.id, statKeyInputs[s.id] || ""); toast.success("Key saved"); }}
+                          data-testid={`stat-key-save-${s.id}`}
+                          className="tap px-3 rounded-full text-xs font-bold"
+                          style={{ background: "#34C759", color: "#fff" }}
+                        >
+                          Save
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="border-t my-4" style={{ borderColor: "var(--grid-border)" }} />
+
+            {/* Anthropic AI key */}
             <div className="flex items-center gap-2 mb-1">
               <Sparkles size={14} color="#FF2D55" />
               <div className="font-display font-bold text-sm">Bring back Gridline AI</div>
