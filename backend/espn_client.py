@@ -43,7 +43,7 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
     params = {}
     if week: params["week"] = week
     if seasontype: params["seasontype"] = seasontype
-    if year: params["year"] = year
+    if year: params["dates"] = year  # ESPN scoreboard uses 'dates' for season year
     data = await _get_json(f"{ESPN_BASE}/scoreboard", params=params or None)
     if not data or not data.get("events"):
         return []
