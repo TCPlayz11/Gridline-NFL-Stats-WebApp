@@ -13,12 +13,12 @@ const ACCENTS = { blue: "#007AFF", purple: "#AF52DE", orange: "#FF9500", green: 
 export default function Home() {
   const { user, favoriteTeam, teams, theme, favoritePlayers } = useApp();
   const [games, setGames] = useState([]);
-  const [fun, setFun] = useState([]);
-  const [playerStats, setPlayerStats] = useState({}); // {id: {value, label}}
+  const [fun, setFun] = useState({ cards: [], source_year: null });
+  const [playerStats, setPlayerStats] = useState({});
 
   useEffect(() => {
     fetchGames().then(setGames).catch(() => {});
-    fetchFunStats().then(setFun).catch(() => {});
+    fetchFunStats().then(setFun).catch(() => setFun({ cards: [], source_year: null }));
     const iv = setInterval(() => {
       fetchGames().then(setGames).catch(() => {});
     }, 20000);
@@ -133,9 +133,18 @@ export default function Home() {
           <div className="flex items-center gap-2">
             <Flame size={16} color={theme === "team" && fav ? "#FFFFFF" : "#FF9500"} />
             <h2 className="team-hero-sub font-display text-lg font-bold">Around the league</h2>
+            {fun.source_year && (
+              <span
+                data-testid="fun-stats-source-year"
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                style={{ background: "rgba(120,120,128,0.14)", color: "var(--grid-text-2)" }}
+              >
+                {fun.source_year}
+              </span>
+            )}
           </div>
         </div>
-        {fun.length === 0 ? (
+        {fun.cards.length === 0 ? (
           <div className="px-5">
             <div className="ios-card p-5 text-sm text-center" data-testid="fun-stats-empty" style={{ color: "var(--grid-text-2)" }}>
               Season hasn&apos;t kicked off yet. Check back after Week 1.
@@ -143,7 +152,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="flex gap-3 px-5 overflow-x-auto no-scrollbar pb-2" data-testid="fun-stats-scroll">
-          {fun.map((f, i) => {
+          {fun.cards.map((f, i) => {
             const c = ACCENTS[f.accent] || "#007AFF";
             return (
               <motion.div

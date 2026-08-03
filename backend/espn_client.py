@@ -141,12 +141,56 @@ def _primetime_tag(iso_date: Optional[str], country: Optional[str]) -> Optional[
 
 # ---------- standings ----------
 async def espn_standings(year: Optional[int] = None):
+    explicit = year is not None
     params = {}
     if year:
         params["season"] = year
+    entries = await _fetch_standings_year(params)
+    used_year = year or _current_season_year()
+    # Silent fallback to most recent completed season if caller didn't pick a year
+    if not explicit:
+        played = sum(e["wins"] + e["losses"] for e in entries) if entries else 0
+        if played == 0:
+            for prev in (used_year - 1, used_year - 2):
+                fallback = await _fetch_standings_year({"season": prev})
+                if fallback and sum(e["wins"] + e["losses"] for e in fallback) > 0:
+                    entries = fallback
+                    used_year = prev
+                    break
+    return {"entries": entries, "source_year": used_year}
+
+
+async def _fetch_standings_year(params):
     data = await _get_json(f"https://site.api.espn.com/apis/v2/sports/football/nfl/standings", params=params or None, ttl=60)
     if not data or not data.get("children"):
         return []
+    entries = []
+    for conf in data["children"]:
+        for e in conf.get("standings", {}).get("entries", []):
+            abbr = e["team"].get("abbreviation")
+            t = _team(abbr)
+            if not t:
+                continue
+            stats = {s["name"]: s for s in e["stats"]}
+            wins = int(float(stats.get("wins", {}).get("value", 0)))
+            losses = int(float(stats.get("losses", {}).get("value", 0)))
+            pf = int(float(stats.get("pointsFor", {}).get("value", 0)))
+            pa = int(float(stats.get("pointsAgainst", {}).get("value", 0)))
+            streak = stats.get("streak", {}).get("displayValue", "-")
+            games = wins + losses
+            entries.append({
+                **t,
+                "wins": wins,
+                "losses": losses,
+                "pf": pf,
+                "pa": pa,
+                "diff": pf - pa,
+                "streak": streak if streak and streak != "-" else "—",
+                "win_pct": round(wins / games, 3) if games else 0,
+                "ppg": round(pf / games, 1) if games else 0,
+                "papg": round(pa / games, 1) if games else 0,
+            })
+    return entries
     entries = []
     total_games = 0
     for conf in data["children"]:
@@ -205,8 +249,25 @@ async def espn_leaders(category: str, year: Optional[int] = None):
     target = cat_map.get(category)
     if not target:
         return None
+    explicit = year is not None
     y = year or _current_season_year()
-    url = f"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/{y}/types/2/leaders?limit=10"
+    rows = await _fetch_leaders(target, y)
+    used_year = y
+    # Silent fallback: if the caller didn't pick a specific year and current is empty,
+    # walk back up to 2 seasons to the most recent one with data.
+    if not rows and not explicit:
+        for prev in (y - 1, y - 2):
+            rows = await _fetch_leaders(target, prev)
+            if rows:
+                used_year = prev
+                break
+    if not rows:
+        return None
+    return {"rows": rows, "source_year": used_year}
+
+
+async def _fetch_leaders(target: str, year: int):
+    url = f"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/{year}/types/2/leaders?limit=10"
     data = await _get_json(url, ttl=3600)
     if not data:
         return None
@@ -219,7 +280,6 @@ async def espn_leaders(category: str, year: Optional[int] = None):
     async def fetch_row(i, l):
         ath_ref = (l.get("athlete") or {}).get("$ref")
         team_ref = (l.get("team") or {}).get("$ref")
-        # Extract team ID from ref (last path segment before ?)
         team_id_num = None
         if team_ref:
             m = re.search(r"/teams/(\d+)", team_ref)
@@ -253,13 +313,14 @@ def _current_season_year() -> int:
 
 # ---------- fun stats ----------
 async def espn_fun_stats():
-    st = await espn_standings()
+    result = await espn_standings()
+    st = result.get("entries", []) if isinstance(result, dict) else result
     if not st:
         return None
-    # If the season hasn't started yet (all teams 0-0), no meaningful "leaders" — return nothing
     games_played = sum(x["wins"] + x["losses"] for x in st)
     if games_played == 0:
         return []
+    source_year = result.get("source_year") if isinstance(result, dict) else None
     by_diff = sorted(st, key=lambda x: -x["diff"])
     by_offense = sorted(st, key=lambda x: -x["ppg"])
     by_defense = sorted(st, key=lambda x: x["papg"])
@@ -271,12 +332,15 @@ async def espn_fun_stats():
             return 0
 
     by_streak = sorted(st, key=lambda x: -streak_num(x["streak"]))
-    return [
-        {"label": "Best point differential", "value": f"+{by_diff[0]['diff']}", "team": by_diff[0]["abbr"], "team_info": by_diff[0], "accent": "blue"},
-        {"label": "Longest win streak", "value": by_streak[0]["streak"] if streak_num(by_streak[0]["streak"]) else "—", "team": by_streak[0]["abbr"], "team_info": by_streak[0], "accent": "orange"},
-        {"label": "Top scoring offense", "value": f"{by_offense[0]['ppg']} PPG", "team": by_offense[0]["abbr"], "team_info": by_offense[0], "accent": "pink"},
-        {"label": "Stingiest defense", "value": f"{by_defense[0]['papg']} PA/G", "team": by_defense[0]["abbr"], "team_info": by_defense[0], "accent": "green"},
-    ]
+    return {
+        "source_year": source_year,
+        "cards": [
+            {"label": "Best point differential", "value": f"+{by_diff[0]['diff']}", "team": by_diff[0]["abbr"], "team_info": by_diff[0], "accent": "blue"},
+            {"label": "Longest win streak", "value": by_streak[0]["streak"] if streak_num(by_streak[0]["streak"]) else "—", "team": by_streak[0]["abbr"], "team_info": by_streak[0], "accent": "orange"},
+            {"label": "Top scoring offense", "value": f"{by_offense[0]['ppg']} PPG", "team": by_offense[0]["abbr"], "team_info": by_offense[0], "accent": "pink"},
+            {"label": "Stingiest defense", "value": f"{by_defense[0]['papg']} PA/G", "team": by_defense[0]["abbr"], "team_info": by_defense[0], "accent": "green"},
+        ]
+    }
 
 
 # ---------- team detail ----------

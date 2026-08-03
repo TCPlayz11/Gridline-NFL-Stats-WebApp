@@ -21,7 +21,9 @@ export default function Compare() {
   const accent = theme === "team" && fav ? fav.primary : "#AF52DE";
 
   useEffect(() => {
-    fetchStandingsYear(year !== NOW_YEAR ? year : undefined).then(setStandings).catch(() => setStandings([]));
+    fetchStandingsYear(year !== NOW_YEAR ? year : undefined)
+      .then((r) => setStandings(r?.entries || []))
+      .catch(() => setStandings([]));
   }, [year]);
 
   const a = standings.find((t) => t.id === teamA);

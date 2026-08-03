@@ -159,7 +159,8 @@ async def get_teams():
 
 @api_router.get("/nfl/standings")
 async def get_standings(year: Optional[int] = None):
-    return await espn_standings(year=year)
+    result = await espn_standings(year=year)
+    return result  # {entries, source_year}
 
 
 @api_router.get("/nfl/games")
@@ -171,13 +172,16 @@ async def get_games(week: Optional[int] = None, seasontype: Optional[int] = None
 async def get_leaders(category: str, year: Optional[int] = None):
     if category not in {"passing", "rushing", "receiving"}:
         raise HTTPException(status_code=404, detail="Unknown category")
-    live = await espn_leaders(category, year=year)
-    return live or []
+    result = await espn_leaders(category, year=year)
+    return result or {"rows": [], "source_year": None}
 
 
 @api_router.get("/nfl/fun-stats")
 async def get_fun_stats():
-    return await espn_fun_stats() or []
+    result = await espn_fun_stats()
+    if not result:
+        return {"cards": [], "source_year": None}
+    return result
 
 
 # Team deep dive

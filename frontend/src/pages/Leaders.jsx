@@ -20,21 +20,28 @@ export default function Leaders() {
   const [cat, setCat] = useState("passing");
   const [year, setYear] = useState(NOW_YEAR);
   const [rows, setRows] = useState([]);
+  const [sourceYear, setSourceYear] = useState(null);
   const { theme, teams, favoriteTeam } = useApp();
   const fav = teams.find((t) => t.id === favoriteTeam);
   const accent = theme === "team" && fav ? fav.primary : "#34C759";
 
   useEffect(() => {
-    fetchLeaders(cat, year !== NOW_YEAR ? year : undefined).then(setRows).catch(() => setRows([]));
+    fetchLeaders(cat, year !== NOW_YEAR ? year : undefined)
+      .then((r) => {
+        setRows(r?.rows || []);
+        setSourceYear(r?.source_year || null);
+      })
+      .catch(() => { setRows([]); setSourceYear(null); });
   }, [cat, year]);
 
   const conf = CATS.find((c) => c.k === cat);
+  const showingFallback = sourceYear && sourceYear !== year;
 
   return (
     <div>
       <PageHeader eyebrow="Stat leaders" title="Leaders" accent={theme === "team" && fav ? "#FFFFFF" : "#34C759"} />
 
-      <div className="px-5 mb-3 flex items-center gap-2">
+      <div className="px-5 mb-3 flex items-center gap-2 flex-wrap">
         <span className="text-[11px] font-bold uppercase tracking-wider team-hero-sub" style={{ color: "var(--grid-text-2)" }}>Season</span>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar" data-testid="year-picker">
           {YEARS.map((y) => (
@@ -51,6 +58,15 @@ export default function Leaders() {
             </button>
           ))}
         </div>
+        {showingFallback && (
+          <span
+            data-testid="source-year-pill"
+            className="text-[10px] font-bold px-2 py-1 rounded-full"
+            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+          >
+            Showing {sourceYear} · season not started
+          </span>
+        )}
       </div>
 
       <div className="px-5 mb-4">
@@ -66,7 +82,7 @@ export default function Leaders() {
       <div className="px-5 space-y-2">
         {rows.length === 0 && (
           <div className="ios-card p-6 text-center text-sm" style={{ color: "var(--grid-text-2)" }}>
-            No leader data for {year}. Try a different season.
+            No leader data for {year}.
           </div>
         )}
         {rows.map((r, idx) => {
