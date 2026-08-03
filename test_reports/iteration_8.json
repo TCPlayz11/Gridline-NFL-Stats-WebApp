@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 8 PASS — year-scoped player STATS (not just team) verified end-to-end. Backend: (a) GET /api/nfl/players/3929630?year=2023 returns team=NYG, resolved_year=2023, stats[0].split='2023 Regular Season', CAR=247 (Barkley real 2023 carries). (b) ?year=2024 returns team=PHI with two splits ('2024 Postseason' first, '2024 Regular Season' second); Regular-Season CAR=345 — differs from 2023's 247, proving numeric values change per year. (c) Mahomes ?year=2023 returns team=KC, split '2023 Regular Season', YDS=4183 (>>1000). (d) Regression: Mahomes no-year returns overview with 'Regular Season' + 'Career' splits (no year-prefixed splits). (e) Player id 99999999 with ?year=2023 does NOT crash — returns 200 with player=null, stats=[], resolved_year=2023. Frontend: /player/3929630 default (2026) shows Regular Season/Postseason/Career overview splits (CAR=280, YDS=1140 — Barkley current-season roster context). Clicking year-2023 -> URL becomes ?year=2023, badge switches to New York Giants, split header becomes '2023 Regular Season', stats-grid updates to CAR=247/YDS=962/TD=6. Clicking year-2024 -> URL becomes ?year=2024, badge switches to Philadelphia Eagles, split-picker exposes '2024 Postseason' + '2024 Regular Season'; selecting the Regular-Season tab reveals CAR=345/YDS=2,005/TD=13 — different numbers than 2023 (confirms fix). Clicking year-2026 (current) drops the year param and restores the overview 'Regular Season'/'Postseason'/'Career' splits. Regression pages (/, /leaders, /scores, /compare, /settings) all load without errors — the only console errors are the expected 401 for /api/auth/me for the guest session.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "espn_client.espn_player_detail line 513-547 (year branch): correctly uses gamelog seasonTypes[].summary.stats[0].stats for season totals. Note that ESPN often returns Postseason before Regular Season in the seasonTypes array — the review request already flags this as acceptable, and the UI's split-picker (data-testid=split-picker in PlayerDetail.jsx) lets the user select the desired split. Consider stable ordering (Regular Season first, Postseason second) in the backend to match user expectations without requiring an extra tap.",
+    "espn_client.espn_player_detail: gamelog labels/names/displayNames arrays come from the top-level of the gamelog payload, but summary.stats[0].stats is a separate flat array. The current alignment (zip by index) is correct for Barkley 2023 and Mahomes 2023, but ESPN documentation does not guarantee identical length — if the arrays diverge for a defender/kicker, some cells will end up with empty label strings. Consider a length check or per-position stat schema.",
+    "PlayerDetail.jsx line 26: setSplit(d?.stats?.[0]?.split) resets to the first split whenever the year changes. For Barkley 2024 this defaults to '2024 Postseason' — a user quickly clicking through years sees Postseason first, which may confuse. Consider preferring a split whose name contains 'Regular Season' when available."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (54/54 pytest cases pass — includes 5 new TestPlayerYearScopedStats cases for iteration 8)",
+    "frontend": "100% (year-picker click updates stats + team badge + split header; overview restored on current-year click; all regression pages load)"
+  },
+  "test_credentials": "N/A — no auth exercised on the tested flows.",
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend suite now has 54 pytest cases in /app/backend/tests/backend_test.py. New class TestPlayerYearScopedStats (iteration 8) covers: Barkley 2023 CAR=247 with split '2023 Regular Season', Barkley 2024 Regular-Season CAR=345 differing from 2023, Mahomes 2023 YDS>1000 with team=KC, Mahomes no-year returns overview 'Regular Season'+'Career' splits, and player_id=99999999?year=2023 no-crash regression. Run: cd /app/backend && REACT_APP_BACKEND_URL=https://gridline-ai.preview.emergentagent.com python -m pytest tests/backend_test.py -v. Frontend data-testids exercised on /player/{id}: player-year-picker, year-2022/2023/2024/2025/2026, player-card, split-picker, split-{split-name-slug} (e.g. split-2024-regular-season, split-2024-postseason), stats-grid, fav-player-toggle. Barkley id 3929630, Mahomes id 3139477. ESPN gamelog seasonTypes ordering quirk (Postseason often first) is called out in review request and is not a bug.",
+  "verified_capabilities": {
+    "backend_barkley_2023_stats_car_247_team_nyg": "verified",
+    "backend_barkley_2024_stats_differ_reg_car_345_team_phi": "verified",
+    "backend_mahomes_2023_yds_over_1000_team_kc": "verified",
+    "backend_mahomes_no_year_overview_regression": "verified",
+    "backend_unknown_player_year_no_crash": "verified",
+    "frontend_default_current_year_overview_splits": "verified: Regular Season / Postseason / Career for Barkley 2026",
+    "frontend_click_2023_updates_stats_car_247": "verified: CAR=247, YDS=962, TD=6, badge=NYG",
+    "frontend_click_2024_updates_stats_diff_from_2023": "verified: Postseason first (CAR=91), Reg Season (CAR=345, YDS=2005) — badge=PHI",
+    "frontend_click_current_year_restores_overview": "verified: year param dropped, Regular Season/Postseason/Career splits restored",
+    "regression_home_leaders_scores_compare_settings": "verified: all five pages load with expected content; only console noise is guest 401 on /api/auth/me"
+  },
+  "rca of the issue": "N/A — this iteration is a feature-testing pass for a follow-up fix. Iteration 7 fixed the team badge for historical years but kept the overview endpoint for stats, so numeric values did not change when the user clicked a different year. Iteration 8's backend fix in espn_client.espn_player_detail (year branch, lines 513-547) now calls the ESPN athlete gamelog endpoint (https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/{id}/gamelog?season=YYYY) and constructs stat rows from seasonTypes[].summary.stats[0].stats aligned with the top-level labels/names/displayNames arrays. This produces both the correct historical team AND the correct season totals in one call. Frontend PlayerDetail.jsx already re-fetches on year change (useEffect deps [id, year]) and the split-picker exposes multiple gamelog seasonTypes (Regular Season + Postseason). Both bug fix and iteration-7 fix continue to work — no regressions."
+}

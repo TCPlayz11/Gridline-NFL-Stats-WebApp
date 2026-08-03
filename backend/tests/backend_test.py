@@ -635,6 +635,140 @@ class TestPlayerYearScopedTeam:
         assert p["team"] == "KC"
 
 
+# ---------- Iteration 8: year-scoped player STATS (not just team) ----------
+class TestPlayerYearScopedStats:
+    """/api/nfl/players/{id}?year=YYYY must now return season TOTALS from the
+    gamelog for that season — not the overview endpoint's fixed Regular/Career
+    splits. Verifies numeric values change per year AND that the split label
+    contains the requested year.
+    """
+
+    BARKLEY_ID = "3929630"
+    MAHOMES_ID = "3139477"
+
+    @staticmethod
+    def _first_stat_value(stats_list, label):
+        """Grab the first stat value with the given label across all splits.
+        ESPN gamelog may put Postseason before Regular Season — this iteration's
+        review request explicitly allows either ordering.
+        Returns raw string value (e.g. '247' or '2,005') or None."""
+        for split in stats_list or []:
+            for s in split.get("stats") or []:
+                if s.get("label") == label:
+                    return s.get("value")
+        return None
+
+    def test_barkley_2023_gamelog_split_and_car_247(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/players/{self.BARKLEY_ID}",
+            params={"year": 2023}, timeout=30,
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert data["resolved_year"] == 2023
+        assert data["player"]["team"] == "NYG"
+        stats = data.get("stats") or []
+        assert stats, "expected stats splits for Barkley 2023 gamelog"
+        # split header contains '2023'
+        assert any("2023" in (s.get("split") or "") for s in stats), (
+            f"no split contains '2023': {[s.get('split') for s in stats]}"
+        )
+        # Real 2023 stat: CAR = 247
+        car = self._first_stat_value(stats, "CAR")
+        assert car is not None, f"CAR not found in Barkley 2023 stats: {stats}"
+        assert str(car).replace(",", "") == "247", f"expected CAR=247, got {car}"
+
+    def test_barkley_2024_gamelog_stats_differ_from_2023(self, api_client):
+        r24 = api_client.get(
+            f"{BASE_URL}/api/nfl/players/{self.BARKLEY_ID}",
+            params={"year": 2024}, timeout=30,
+        )
+        assert r24.status_code == 200
+        d24 = r24.json()
+        assert d24["resolved_year"] == 2024
+        assert d24["player"]["team"] == "PHI"
+        stats24 = d24.get("stats") or []
+        assert stats24, "expected stats splits for Barkley 2024 gamelog"
+        assert any("2024" in (s.get("split") or "") for s in stats24)
+
+        # 2024 CAR should be 345 (from Regular Season split), which is different from 2023's 247.
+        # Regular season split is expected to be present.
+        regular_split = next(
+            (s for s in stats24 if "Regular Season" in (s.get("split") or "")),
+            None,
+        )
+        assert regular_split is not None, (
+            f"2024 Regular Season split missing: {[s.get('split') for s in stats24]}"
+        )
+        car_reg = next(
+            (x.get("value") for x in regular_split.get("stats") or [] if x.get("label") == "CAR"),
+            None,
+        )
+        assert car_reg is not None
+        assert str(car_reg).replace(",", "") == "345", (
+            f"expected 2024 Reg-season CAR=345 (Barkley 2024), got {car_reg}"
+        )
+
+        # Sanity: 2024 CAR (345) != 2023 CAR (247) — numbers differ per year
+        r23 = api_client.get(
+            f"{BASE_URL}/api/nfl/players/{self.BARKLEY_ID}",
+            params={"year": 2023}, timeout=30,
+        )
+        stats23 = r23.json().get("stats") or []
+        car_23 = self._first_stat_value(stats23, "CAR")
+        assert str(car_23).replace(",", "") != str(car_reg).replace(",", ""), (
+            f"per-year stats must differ. 2023 CAR={car_23} vs 2024 Reg CAR={car_reg}"
+        )
+
+    def test_mahomes_2023_gamelog_yds_over_1000_and_team_kc(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/players/{self.MAHOMES_ID}",
+            params={"year": 2023}, timeout=30,
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert data["resolved_year"] == 2023
+        assert data["player"]["team"] == "KC"
+        stats = data.get("stats") or []
+        assert stats
+        assert any("2023" in (s.get("split") or "") for s in stats)
+        # First YDS value across splits — should be passing yards, big number
+        yds_raw = self._first_stat_value(stats, "YDS")
+        assert yds_raw is not None
+        yds_num = int(str(yds_raw).replace(",", ""))
+        assert yds_num > 1000, f"expected Mahomes 2023 YDS > 1000, got {yds_num}"
+
+    def test_mahomes_no_year_returns_overview_splits(self, api_client):
+        """Regression: no year param -> overview splits (Regular Season, Career)."""
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/players/{self.MAHOMES_ID}", timeout=30,
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert data["resolved_year"] in (None, 0)
+        stats = data.get("stats") or []
+        assert stats, "overview should return at least one split"
+        split_names = [s.get("split") for s in stats]
+        # Overview splits are "Regular Season" and "Career" — no year prefix
+        assert "Regular Season" in split_names, f"overview must include 'Regular Season': {split_names}"
+        assert "Career" in split_names, f"overview must include 'Career': {split_names}"
+        # And no gamelog-style '2023 Regular Season' entry
+        assert not any((s or "").startswith("2023") or (s or "").startswith("2024") for s in split_names), (
+            f"overview should not include year-prefixed splits: {split_names}"
+        )
+
+    def test_unknown_player_with_year_does_not_crash(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/players/99999999",
+            params={"year": 2023}, timeout=30,
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert data["player"] is None
+        assert data["stats"] == []
+        assert data["resolved_year"] == 2023
+
+
 class TestAuthGuards:
     def test_me_without_auth_401(self):
         r = requests.get(f"{BASE_URL}/api/auth/me")

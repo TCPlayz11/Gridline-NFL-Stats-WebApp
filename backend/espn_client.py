@@ -507,46 +507,67 @@ async def espn_player_detail(player_id: str, year: Optional[int] = None):
     idx = await _build_roster_index()
     base = next((p for p in idx if str(p["id"]) == str(player_id)), None)
     base = dict(base) if base else None
+    stats_out = []
+    next_game = None
 
-    # If a historical year is requested, resolve the player's team for that season via gamelog
-    if base and year:
+    if year:
+        # Use gamelog for that season — gives correct team AND season totals
         gl = await _get_json(
             f"{ESPN_WEB}/common/v3/sports/football/nfl/athletes/{player_id}/gamelog",
             params={"season": year}, ttl=3600,
         )
         try:
             if gl:
+                # Team for that season (from first event)
                 events = gl.get("events") or {}
-                if isinstance(events, dict) and events:
+                if isinstance(events, dict) and events and base:
                     first_event = next(iter(events.values()))
                     hist_abbr = (first_event.get("team") or {}).get("abbreviation")
                     hist_team = _team(hist_abbr) if hist_abbr else None
                     if hist_team:
                         base["team"] = hist_team["id"]
                         base["team_info"] = hist_team
+                # Season totals
+                labels = gl.get("labels", []) or []
+                names = gl.get("names", []) or []
+                display_names = gl.get("displayNames", []) or []
+                for st in gl.get("seasonTypes", []) or []:
+                    summary = (st.get("summary") or {}).get("stats") or []
+                    if not summary:
+                        continue
+                    totals = summary[0].get("stats") or []
+                    row = []
+                    for i, v in enumerate(totals):
+                        row.append({
+                            "label": labels[i] if i < len(labels) else "",
+                            "name": names[i] if i < len(names) else "",
+                            "displayName": display_names[i] if i < len(display_names) else "",
+                            "value": v,
+                        })
+                    stats_out.append({"split": st.get("displayName") or f"{year} Season", "stats": row})
         except Exception:
             pass
+    else:
+        # Current: use overview endpoint for its regular-season + career splits
+        data = await _get_json(f"{ESPN_WEB}/common/v3/sports/football/nfl/athletes/{player_id}/overview", ttl=300)
+        if data:
+            st = data.get("statistics", {}) or {}
+            labels = st.get("labels", []) or []
+            names = st.get("names", []) or []
+            display_names = st.get("displayNames", []) or []
+            for split in st.get("splits", []) or []:
+                vals = split.get("stats", []) or []
+                row = []
+                for i, v in enumerate(vals):
+                    row.append({
+                        "label": labels[i] if i < len(labels) else "",
+                        "name": names[i] if i < len(names) else "",
+                        "displayName": display_names[i] if i < len(display_names) else "",
+                        "value": v,
+                    })
+                stats_out.append({"split": split.get("displayName"), "stats": row})
+            ng = data.get("nextGame") or {}
+            if ng:
+                next_game = {"name": ng.get("shortName") or ng.get("name"), "date": ng.get("date")}
 
-    data = await _get_json(f"{ESPN_WEB}/common/v3/sports/football/nfl/athletes/{player_id}/overview", ttl=300)
-    stats_out = []
-    next_game = None
-    if data:
-        st = data.get("statistics", {}) or {}
-        labels = st.get("labels", []) or []
-        names = st.get("names", []) or []
-        display_names = st.get("displayNames", []) or []
-        for split in st.get("splits", []) or []:
-            vals = split.get("stats", []) or []
-            row = []
-            for i, v in enumerate(vals):
-                row.append({
-                    "label": labels[i] if i < len(labels) else "",
-                    "name": names[i] if i < len(names) else "",
-                    "displayName": display_names[i] if i < len(display_names) else "",
-                    "value": v,
-                })
-            stats_out.append({"split": split.get("displayName"), "stats": row})
-        ng = data.get("nextGame") or {}
-        if ng:
-            next_game = {"name": ng.get("shortName") or ng.get("name"), "date": ng.get("date")}
     return {"player": base, "stats": stats_out, "next_game": next_game, "resolved_year": year}
