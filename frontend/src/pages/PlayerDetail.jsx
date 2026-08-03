@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Star } from "lucide-react";
 import TeamBadge from "../components/gridline/TeamBadge";
 import { fetchPlayer } from "../lib/api";
@@ -7,8 +7,14 @@ import { motion } from "framer-motion";
 import { useApp } from "../context/AppContext";
 import { toast } from "sonner";
 
+const NOW_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 5 }, (_, i) => NOW_YEAR - i);
+
 export default function PlayerDetail() {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialYear = Number(searchParams.get("year")) || NOW_YEAR;
+  const [year, setYear] = useState(initialYear);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [split, setSplit] = useState(null);
@@ -16,11 +22,11 @@ export default function PlayerDetail() {
 
   useEffect(() => {
     setLoading(true);
-    fetchPlayer(id)
+    fetchPlayer(id, year !== NOW_YEAR ? year : undefined)
       .then((d) => { setData(d); setSplit(d?.stats?.[0]?.split || null); })
       .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, year]);
 
   const p = data?.player;
   const stats = data?.stats || [];
@@ -57,6 +63,22 @@ export default function PlayerDetail() {
 
       {!loading && p && (
         <>
+          <div className="px-5 mb-3 flex items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider team-hero-sub" style={{ color: "var(--grid-text-2)" }}>Season</span>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar" data-testid="player-year-picker">
+              {YEARS.map((y) => (
+                <button
+                  key={y}
+                  onClick={() => { setYear(y); setSearchParams(y !== NOW_YEAR ? { year: String(y) } : {}); }}
+                  data-testid={`year-${y}`}
+                  className="shrink-0 px-3 py-1 rounded-full text-xs font-bold border"
+                  style={year === y
+                    ? { background: "var(--accent)", color: "#fff", borderColor: "var(--accent)" }
+                    : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+                >{y}</button>
+              ))}
+            </div>
+          </div>
           <div className="px-5">
             <motion.div
               initial={{ opacity: 0, y: 8 }}

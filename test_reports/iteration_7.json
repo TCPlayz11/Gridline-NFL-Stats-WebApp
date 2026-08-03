@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 7 PASS — year-scoped team resolution on /api/nfl/players/{id} verified end-to-end. Backend: Barkley (3929630) with no year returns team=PHI + resolved_year=null; ?year=2023 returns team=NYG + resolved_year=2023; ?year=2024 returns team=PHI + resolved_year=2024; Mahomes (3139477) ?year=2023 returns team=KC (regression for a non-mover); nonexistent player_id 99999999 with ?year=2023 does NOT crash — returns player=null, stats=[], resolved_year=2023 with 200 status. Regression endpoints all still work (search, leaders, games, team detail, standings, fun-stats, auth guards). Frontend: /player/3929630 renders player-year-picker with 5 buttons (2026/2025/2024/2023/2022). Default active = current year 2026, badge shows Philadelphia Eagles. Click year-2023 -> URL becomes ?year=2023 and team badge switches to New York Giants. Click year-2024 -> URL ?year=2024 and badge switches back to Philadelphia Eagles. Click year-2026 (current) -> URL drops year param and badge remains Philadelphia Eagles. /player/3139477?year=2023 (Mahomes) starts with year-2023 active (from URL) and shows Kansas City Chiefs badge — confirming leaders-year-deep-link scenario works. Home, Leaders, Compare regression pages load without errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "espn_client.espn_player_detail line 512-528: gamelog resolution correctly walks events dict via next(iter(events.values())) — the first event of the season is a valid proxy for the season team (well tested with Barkley 2023 NYG / 2024 PHI). One edge case: mid-season trades (e.g., Chase Claypool 2022 PIT->CHI) will still show the first team of the season, not the final team. Consider documenting this behavior or letting the caller pass an as-of week if that granularity is ever needed.",
+    "server.py /api/nfl/players/{player_id}: no explicit 404 when player is not in the roster index — endpoint returns 200 with player=null. This is called out as acceptable in the review request ('endpoint still returns without crashing (falls back to current team OR returns player as-is)'), but a 404 for unknown ids would be more RESTful and lets the frontend show a cleaner error state instead of the generic 'Couldn't load that player' fallback.",
+    "PlayerDetail.jsx line 25 uses year !== NOW_YEAR to decide whether to send the year query param. This is consistent with the URL-sync logic at line 72. Reasonable but slightly brittle around Aug rollover — NOW_YEAR is calendar year, not NFL season year (espn_client._current_season_year rolls in Aug). If a user opens the page in Jul when calendar year is N but NFL season is N-1, the default will fetch the calendar year with no year param, which the backend treats as 'no override' and returns the roster team — still correct, just conceptually diverged from the leaders/scores season model. Consider unifying via a shared getCurrentSeasonYear helper.",
+    "Iteration-6 test file /app/backend/tests/backend_test.py had 9 stale assertions expecting list responses for /standings, /leaders, /fun-stats (endpoints now return {entries|rows|cards, source_year} dicts) and expected /leaders/kicking to 404 (kicking is now a valid category). Updated to match the current API contract in this iteration — endpoints themselves respond correctly."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (49/49 pytest cases pass — includes 6 new TestPlayerYearScopedTeam cases and 43 regression cases)",
+    "frontend": "100% (all player year-picker flows + regression flows for Home / Leaders / Compare / Mahomes deep-link verified)"
+  },
+  "test_credentials": "N/A — no auth exercised on the tested flows.",
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend suite is now 49 total pytest cases in /app/backend/tests/backend_test.py. New class TestPlayerYearScopedTeam covers no-year current team, ?year=2023 NYG, ?year=2024 PHI, Mahomes non-mover regression, nonexistent player_id no-crash, and shape regression. Also fixed 9 stale assertions in TestNflStandings/TestNflLeaders/TestNflFunStats/TestYearParam to match current wrapped-dict API shape ({entries|rows|cards, source_year}). Run: cd /app/backend && REACT_APP_BACKEND_URL=https://gridline-ai.preview.emergentagent.com python -m pytest tests/backend_test.py -v. Frontend data-testids exercised: player-year-picker, year-2022/2023/2024/2025/2026, player-card, fav-player-toggle. URL sync: /player/{id} (no year param when current) vs /player/{id}?year=YYYY. Barkley id 3929630 (RB), Mahomes id 3139477 (QB). Bug #2 (partial stat coverage) explicitly out of scope per review request.",
+  "verified_capabilities": {
+    "backend_barkley_current_phi": "verified: no ?year -> team=PHI, resolved_year=null",
+    "backend_barkley_2023_nyg": "verified: ?year=2023 -> team=NYG, resolved_year=2023",
+    "backend_barkley_2024_phi": "verified: ?year=2024 -> team=PHI, resolved_year=2024",
+    "backend_mahomes_2023_kc_regression": "verified: non-mover still returns team=KC",
+    "backend_nonexistent_player_no_crash": "verified: player_id=99999999 returns 200 with player=null",
+    "backend_regression_endpoints": "verified: /nfl/players/search, /nfl/leaders/*, /nfl/games, /nfl/team/{id}, /nfl/standings, /nfl/fun-stats, /auth/* all pass",
+    "frontend_year_picker_5_buttons": "verified: 2026/2025/2024/2023/2022 all present with data-testid year-YYYY",
+    "frontend_default_current_year_active": "verified: 2026 highlighted with accent bg on initial load",
+    "frontend_click_2023_shows_nyg": "verified: badge switches to 'New York Giants' + URL becomes ?year=2023",
+    "frontend_click_2024_shows_phi": "verified: badge switches back to 'Philadelphia Eagles' + URL becomes ?year=2024",
+    "frontend_click_current_drops_year_param": "verified: badge stays PHI + URL drops ?year=",
+    "frontend_deep_link_year_url_persists": "verified: /player/3139477?year=2023 renders with year-2023 active and Chiefs badge",
+    "regression_home_page": "verified: / renders 'Around the league' + fun-stats + live scores",
+    "regression_leaders_page": "verified: /leaders renders year picker + QB/RB/WR/TE tabs + stat rows",
+    "regression_compare_page": "verified: /compare renders Teams/Players mode picker"
+  },
+  "rca of the issue": "N/A — this iteration is a feature-testing pass. The player year-scoped team resolution feature (Bug #1) is fixed and verified. Backend fix: espn_client.espn_player_detail now accepts an optional year param, and when provided, fetches ESPN's athlete gamelog endpoint (https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/{id}/gamelog?season=YYYY), pulls the first event's team.abbreviation, and overrides base.team/team_info with the historical team via _team() lookup. Frontend fix: PlayerDetail.jsx uses useSearchParams for URL sync, renders 5-year picker (data-testid=player-year-picker with year-YYYY buttons), and refetches on year change; when year==NOW_YEAR, the year param is dropped from both URL and API call. Bug #2 (partial stat coverage on ESPN) is intentionally out of scope."
+}

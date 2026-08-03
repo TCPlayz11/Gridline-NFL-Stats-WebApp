@@ -205,8 +205,8 @@ async def player_search(q: str):
 
 
 @api_router.get("/nfl/players/{player_id}")
-async def player_detail(player_id: str):
-    return await espn_player_detail(player_id)
+async def player_detail(player_id: str, year: Optional[int] = None):
+    return await espn_player_detail(player_id, year=year)
 
 
 # ---------- Optional AI (user-provided Anthropic key) ----------

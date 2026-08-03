@@ -16,7 +16,7 @@ export const fetchLeaders = (cat, year, metric = "yds") =>
 export const fetchFunStats = () => api.get("/nfl/fun-stats").then((r) => r.data);
 export const fetchTeamDetail = (id) => api.get(`/nfl/team/${id}`).then((r) => r.data);
 export const searchPlayers = (q) => api.get(`/nfl/players/search`, { params: { q } }).then((r) => r.data);
-export const fetchPlayer = (id) => api.get(`/nfl/players/${id}`).then((r) => r.data);
+export const fetchPlayer = (id, year) => api.get(`/nfl/players/${id}`, { params: year ? { year } : {} }).then((r) => r.data);
 export const fetchStandingsYear = (year) => api.get("/nfl/standings", { params: year ? { year } : {} }).then((r) => r.data);
 
 export const me = () => api.get("/auth/me").then((r) => r.data);

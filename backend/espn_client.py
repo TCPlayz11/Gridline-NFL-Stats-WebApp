@@ -503,9 +503,30 @@ async def espn_search_players(q: str, limit: int = 20):
     return (starts + contains)[:limit]
 
 
-async def espn_player_detail(player_id: str):
+async def espn_player_detail(player_id: str, year: Optional[int] = None):
     idx = await _build_roster_index()
     base = next((p for p in idx if str(p["id"]) == str(player_id)), None)
+    base = dict(base) if base else None
+
+    # If a historical year is requested, resolve the player's team for that season via gamelog
+    if base and year:
+        gl = await _get_json(
+            f"{ESPN_WEB}/common/v3/sports/football/nfl/athletes/{player_id}/gamelog",
+            params={"season": year}, ttl=3600,
+        )
+        try:
+            if gl:
+                events = gl.get("events") or {}
+                if isinstance(events, dict) and events:
+                    first_event = next(iter(events.values()))
+                    hist_abbr = (first_event.get("team") or {}).get("abbreviation")
+                    hist_team = _team(hist_abbr) if hist_abbr else None
+                    if hist_team:
+                        base["team"] = hist_team["id"]
+                        base["team_info"] = hist_team
+        except Exception:
+            pass
+
     data = await _get_json(f"{ESPN_WEB}/common/v3/sports/football/nfl/athletes/{player_id}/overview", ttl=300)
     stats_out = []
     next_game = None
@@ -527,8 +548,5 @@ async def espn_player_detail(player_id: str):
             stats_out.append({"split": split.get("displayName"), "stats": row})
         ng = data.get("nextGame") or {}
         if ng:
-            next_game = {
-                "name": ng.get("shortName") or ng.get("name"),
-                "date": ng.get("date"),
-            }
-    return {"player": base, "stats": stats_out, "next_game": next_game}
+            next_game = {"name": ng.get("shortName") or ng.get("name"), "date": ng.get("date")}
+    return {"player": base, "stats": stats_out, "next_game": next_game, "resolved_year": year}

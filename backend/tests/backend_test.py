@@ -94,7 +94,9 @@ class TestNflStandings:
     def test_standings_returns_32_with_derived_fields(self, api_client):
         r = api_client.get(f"{BASE_URL}/api/nfl/standings")
         assert r.status_code == 200
-        data = r.json()
+        payload = r.json()
+        assert isinstance(payload, dict)
+        data = payload.get("entries")
         assert isinstance(data, list)
         assert len(data) == 32
         required = {"wins", "losses", "ppg", "papg", "diff", "win_pct", "streak", "pf", "pa"}
@@ -109,17 +111,18 @@ class TestNflLeaders:
     def test_leaders_returns_10_with_team_info(self, api_client, cat):
         r = api_client.get(f"{BASE_URL}/api/nfl/leaders/{cat}")
         assert r.status_code == 200
-        rows = r.json()
+        payload = r.json()
+        assert isinstance(payload, dict)
+        rows = payload.get("rows") or []
         assert isinstance(rows, list)
-        # Iteration 5: preseason may return [] until W1 kicks off (mock fallback removed).
-        # Shape must still be correct when rows are present.
         for row in rows:
             assert "rank" in row and "name" in row and "team" in row
             assert row.get("team_info") is not None
             assert row["team_info"].get("id") == row["team"]
 
     def test_leaders_unknown_category_404(self, api_client):
-        r = api_client.get(f"{BASE_URL}/api/nfl/leaders/kicking")
+        # 'kicking' is a valid category now (iteration 7 note). Use bogus category for 404.
+        r = api_client.get(f"{BASE_URL}/api/nfl/leaders/bogus_cat")
         assert r.status_code == 404
 
 
@@ -127,10 +130,10 @@ class TestNflFunStats:
     def test_fun_stats_has_team_info(self, api_client):
         r = api_client.get(f"{BASE_URL}/api/nfl/fun-stats")
         assert r.status_code == 200
-        data = r.json()
+        payload = r.json()
+        assert isinstance(payload, dict)
+        data = payload.get("cards") or []
         assert isinstance(data, list)
-        # Iteration 5: mock fallback removed. Preseason returns [] until W1 kicks off.
-        # If data is present (in-season), shape must be correct.
         for fs in data:
             assert "label" in fs and "value" in fs and "team" in fs
             assert fs.get("team_info") is not None
@@ -260,7 +263,9 @@ class TestYearParam:
     def test_standings_year_2024_has_32_teams_with_real_records(self, api_client):
         r = api_client.get(f"{BASE_URL}/api/nfl/standings", params={"year": 2024})
         assert r.status_code == 200
-        data = r.json()
+        payload = r.json()
+        assert isinstance(payload, dict)
+        data = payload.get("entries")
         assert isinstance(data, list)
         assert len(data) == 32, f"expected 32 teams for 2024, got {len(data)}"
         # Verify real data (BUF should have ~13-4 record from the 2024 season)
@@ -275,22 +280,23 @@ class TestYearParam:
     def test_leaders_passing_year_2024_top_is_real_qb(self, api_client):
         r = api_client.get(f"{BASE_URL}/api/nfl/leaders/passing", params={"year": 2024})
         assert r.status_code == 200
-        rows = r.json()
+        payload = r.json()
+        rows = payload.get("rows") or []
         assert isinstance(rows, list)
-        # Iteration 5: ESPN's /leaders endpoint is returning empty categories globally right now.
-        # Mock fallback was removed, so we can only validate shape when rows are present.
         if not rows:
             pytest.skip("ESPN /leaders endpoint returning empty categories (external issue)")
         assert len(rows) == 10, f"expected 10 leaders, got {len(rows)}"
         top = rows[0]
         assert top.get("name")
-        assert top.get("yds", 0) >= 3000, f"top passer yds looks off: {top}"
+        # rows use 'value' now for the metric result
+        assert top.get("value", 0) >= 3000, f"top passer value looks off: {top}"
         assert top.get("team_info", {}).get("id") == top.get("team")
 
     def test_leaders_rushing_year_2024(self, api_client):
         r = api_client.get(f"{BASE_URL}/api/nfl/leaders/rushing", params={"year": 2024})
         assert r.status_code == 200
-        rows = r.json()
+        payload = r.json()
+        rows = payload.get("rows") or []
         assert isinstance(rows, list)
         if not rows:
             pytest.skip("ESPN /leaders endpoint returning empty categories (external issue)")
@@ -553,6 +559,80 @@ class TestSeasonTypeFilteringAndEnrichment:
         )
         assert opener is not None
         assert opener["away_score"] == 21 and opener["home_score"] == 20
+
+
+# ---------- Iteration 7: year-scoped player team resolution ----------
+class TestPlayerYearScopedTeam:
+    """/api/nfl/players/{id} now accepts optional ?year=YYYY.
+    Uses ESPN gamelog to override team_info to the team the player was on that season.
+    """
+
+    BARKLEY_ID = "3929630"
+    MAHOMES_ID = "3139477"
+
+    def test_barkley_no_year_returns_current_team_phi(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/players/{self.BARKLEY_ID}", timeout=30)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("resolved_year") in (None, 0)  # no year requested
+        p = data.get("player")
+        assert p is not None
+        assert p["team"] == "PHI", f"Barkley current team expected PHI, got {p.get('team')}"
+        assert p["team_info"]["id"] == "PHI"
+        assert "saquon" in (p.get("name") or "").lower()
+
+    def test_barkley_year_2023_returns_nyg(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/players/{self.BARKLEY_ID}",
+                           params={"year": 2023}, timeout=30)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("resolved_year") == 2023
+        p = data.get("player")
+        assert p is not None
+        assert p["team"] == "NYG", f"Barkley 2023 team expected NYG, got {p.get('team')}"
+        assert p["team_info"]["id"] == "NYG"
+        assert p["team_info"]["abbr"] == "NYG"
+
+    def test_barkley_year_2024_returns_phi(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/players/{self.BARKLEY_ID}",
+                           params={"year": 2024}, timeout=30)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("resolved_year") == 2024
+        p = data.get("player")
+        assert p is not None
+        assert p["team"] == "PHI", f"Barkley 2024 team expected PHI, got {p.get('team')}"
+        assert p["team_info"]["id"] == "PHI"
+
+    def test_mahomes_year_2023_still_kc(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/players/{self.MAHOMES_ID}",
+                           params={"year": 2023}, timeout=30)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("resolved_year") == 2023
+        p = data.get("player")
+        assert p is not None
+        assert p["team"] == "KC", f"Mahomes never moved — expected KC, got {p.get('team')}"
+
+    def test_nonexistent_player_with_year_no_crash(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/players/99999999",
+                           params={"year": 2023}, timeout=30)
+        assert r.status_code == 200
+        data = r.json()
+        # Player not in roster index -> player is null but endpoint doesn't crash
+        assert data.get("player") is None
+        assert data.get("stats") == []
+        assert data.get("resolved_year") == 2023
+
+    def test_player_current_year_shape_regression(self, api_client):
+        """No-year call regression: response shape stays intact."""
+        r = api_client.get(f"{BASE_URL}/api/nfl/players/{self.MAHOMES_ID}", timeout=30)
+        assert r.status_code == 200
+        data = r.json()
+        assert "player" in data and "stats" in data and "next_game" in data and "resolved_year" in data
+        p = data["player"]
+        assert p is not None
+        assert p["team"] == "KC"
 
 
 class TestAuthGuards:
