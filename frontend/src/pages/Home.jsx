@@ -10,22 +10,29 @@ import { useApp } from "../context/AppContext";
 const ACCENTS = { blue: "#007AFF", purple: "#AF52DE", orange: "#FF9500", green: "#34C759", pink: "#FF2D55" };
 
 export default function Home() {
-  const { user, favoriteTeam, teams } = useApp();
+  const { user, favoriteTeam, teams, theme } = useApp();
   const [games, setGames] = useState([]);
   const [fun, setFun] = useState([]);
 
   useEffect(() => {
-    fetchGames().then(setGames);
-    fetchFunStats().then(setFun);
+    fetchGames().then(setGames).catch(() => {});
+    fetchFunStats().then(setFun).catch(() => {});
+    // Poll for live updates every 20s
+    const iv = setInterval(() => {
+      fetchGames().then(setGames).catch(() => {});
+    }, 20000);
+    return () => clearInterval(iv);
   }, []);
 
   const fav = teams.find((t) => t.id === favoriteTeam);
   const live = games.find((g) => g.status === "LIVE");
+  const upcomingFav = games.find((g) => (g.home === favoriteTeam || g.away === favoriteTeam));
   const greeting = user ? `Hey, ${user.name.split(" ")[0]}` : "Hey, fan";
+  const eyebrowColor = theme === "team" && fav ? fav.primary : "#007AFF";
 
   return (
     <div>
-      <PageHeader eyebrow="Gridline" title={greeting} accent="#007AFF" />
+      <PageHeader eyebrow="Gridline" title={greeting} accent={eyebrowColor} />
 
       {/* Favorite team card */}
       {fav && (
@@ -62,29 +69,31 @@ export default function Home() {
                 <span className="live-dot" />
                 <span className="text-[11px] font-bold uppercase tracking-widest text-red-400">Live · {live.quarter} · {live.clock}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <TeamBadge team={live.away_team} size={44} />
-                  <div>
-                    <div className="text-[13px] opacity-70">{live.away_team?.city}</div>
-                    <div className="font-display text-xl font-bold">{live.away_team?.name}</div>
-                  </div>
-                </div>
-                <div className="font-display text-3xl font-bold tabular-nums">{live.away_score}</div>
-              </div>
+              <GameRow team={live.away_team} score={live.away_score} />
               <div className="my-3 border-t border-white/10" />
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <TeamBadge team={live.home_team} size={44} />
-                  <div>
-                    <div className="text-[13px] opacity-70">{live.home_team?.city}</div>
-                    <div className="font-display text-xl font-bold">{live.home_team?.name}</div>
-                  </div>
-                </div>
-                <div className="font-display text-3xl font-bold tabular-nums">{live.home_score}</div>
-              </div>
+              <GameRow team={live.home_team} score={live.home_score} />
             </div>
           </Link>
+        </div>
+      )}
+
+      {/* Upcoming fav team game if no live */}
+      {!live && upcomingFav && (
+        <div className="px-5 mt-4">
+          <div className="ios-card p-5" data-testid="upcoming-fav-card">
+            <div className="text-[11px] font-bold uppercase tracking-widest mb-2" style={{ color: "var(--grid-text-2)" }}>Next up · {upcomingFav.clock}</div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <TeamBadge team={upcomingFav.away_team} size={40} />
+                <div className="font-display font-bold">{upcomingFav.away_team?.abbr}</div>
+              </div>
+              <div className="text-sm font-bold" style={{ color: "var(--grid-text-2)" }}>vs</div>
+              <div className="flex items-center gap-2">
+                <div className="font-display font-bold">{upcomingFav.home_team?.abbr}</div>
+                <TeamBadge team={upcomingFav.home_team} size={40} />
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -92,7 +101,7 @@ export default function Home() {
       <div className="mt-6">
         <div className="px-5 flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Flame size={16} color="#FF9500" />
+            <Flame size={16} color={theme === "team" && fav ? fav.primary : "#FF9500"} />
             <h2 className="font-display text-lg font-bold">Around the league</h2>
           </div>
         </div>
@@ -125,8 +134,23 @@ export default function Home() {
         <QuickLink to="/scores" label="Live scores" color="#FF9500" desc="Watch games in real time" />
         <QuickLink to="/leaders" label="Stat leaders" color="#34C759" desc="Top passers, rushers, receivers" />
         <QuickLink to="/compare" label="Compare teams" color="#AF52DE" desc="Head to head visualized" />
-        <QuickLink to="/ai" label="Ask Gridline" color="#FF2D55" desc="AI sidekick with charts" />
+        <QuickLink to="/settings" label="Settings" color="#007AFF" desc="Team, theme, and account" />
       </div>
+    </div>
+  );
+}
+
+function GameRow({ team, score }) {
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        <TeamBadge team={team} size={44} />
+        <div>
+          <div className="text-[13px] opacity-70">{team?.city}</div>
+          <div className="font-display text-xl font-bold">{team?.name}</div>
+        </div>
+      </div>
+      <div className="font-display text-3xl font-bold tabular-nums">{score}</div>
     </div>
   );
 }

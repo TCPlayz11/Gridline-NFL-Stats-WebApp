@@ -43,6 +43,22 @@ body {
   --grid-border: rgba(255,255,255,0.08);
 }
 
+/* Team-color theme: subtle tint over light base */
+[data-theme="team"] {
+  --grid-bg: var(--accent-tint, #F2F2F7);
+  --grid-surface: #FFFFFF;
+  --grid-border: var(--accent-soft, rgba(0,0,0,0.06));
+}
+[data-theme="team"] body {
+  background:
+    radial-gradient(120% 60% at 50% 0%, var(--accent-soft, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, var(--accent-tint, #F2F2F7) 0%, #F2F2F7 60%);
+  background-attachment: fixed;
+}
+[data-theme="team"] .phone-shell {
+  background: transparent;
+}
+
 @layer base {
   :root {
     --background: 240 20% 96%;

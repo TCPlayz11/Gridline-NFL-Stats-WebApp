@@ -22,7 +22,6 @@ export function AppProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    // If returning from OAuth, skip /me — AuthCallback handles it
     if (window.location.hash?.includes("session_id=")) {
       setLoadingUser(false);
       return;
@@ -46,21 +45,22 @@ export function AppProvider({ children }) {
   // Apply theme to <html>
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "dark") {
-      root.setAttribute("data-theme", "dark");
-    } else {
-      root.setAttribute("data-theme", "light");
-    }
-    // If team-theme, override --accent based on favorite team color
+    // Base color scheme: team theme uses light base
+    root.setAttribute("data-theme", theme === "dark" ? "dark" : theme === "team" ? "team" : "light");
+
     if (theme === "team") {
       const t = teams.find((x) => x.id === favoriteTeam);
       if (t) {
         root.style.setProperty("--accent", t.primary);
-        root.style.setProperty("--accent-soft", hexToRgba(t.primary, 0.12));
+        root.style.setProperty("--accent-2", t.secondary);
+        root.style.setProperty("--accent-soft", hexToRgba(t.primary, 0.14));
+        root.style.setProperty("--accent-tint", hexToRgba(t.primary, 0.06));
       }
     } else {
       root.style.setProperty("--accent", "#007AFF");
+      root.style.setProperty("--accent-2", "#AF52DE");
       root.style.setProperty("--accent-soft", "rgba(0,122,255,0.12)");
+      root.style.setProperty("--accent-tint", "rgba(0,122,255,0.0)");
     }
   }, [theme, favoriteTeam, teams]);
 

@@ -8,25 +8,17 @@ import { useApp } from "../context/AppContext";
 export default function Scores() {
   const [games, setGames] = useState([]);
   const [filter, setFilter] = useState("all");
-  const { favoriteTeam } = useApp();
+  const { favoriteTeam, theme, teams } = useApp();
+  const fav = teams.find((t) => t.id === favoriteTeam);
+  const accent = theme === "team" && fav ? fav.primary : "#FF9500";
 
   useEffect(() => {
-    fetchGames().then(setGames);
-    // Simulate real-time score updates for live games (mock)
-    const interval = setInterval(() => {
-      setGames((prev) =>
-        prev.map((g) => {
-          if (g.status !== "LIVE") return g;
-          if (Math.random() < 0.25) {
-            const which = Math.random() < 0.5 ? "home_score" : "away_score";
-            const inc = [3, 3, 7][Math.floor(Math.random() * 3)];
-            return { ...g, [which]: g[which] + inc };
-          }
-          return g;
-        })
-      );
-    }, 6000);
-    return () => clearInterval(interval);
+    fetchGames().then(setGames).catch(() => {});
+    // Poll ESPN every 20s for live updates
+    const iv = setInterval(() => {
+      fetchGames().then(setGames).catch(() => {});
+    }, 20000);
+    return () => clearInterval(iv);
   }, []);
 
   const filtered = games.filter((g) => {
@@ -38,7 +30,7 @@ export default function Scores() {
 
   return (
     <div>
-      <PageHeader eyebrow="Scoreboard" title="Scores" accent="#FF9500" />
+      <PageHeader eyebrow="Scoreboard" title="Scores" accent={accent} />
       <div className="px-5 mb-4">
         <div className="seg" data-testid="scores-filter">
           {[
@@ -61,7 +53,7 @@ export default function Scores() {
 
       <div className="px-5 space-y-3">
         {filtered.map((g) => (
-          <GameCard key={g.id} g={g} fav={favoriteTeam} />
+          <GameCard key={g.id} g={g} fav={favoriteTeam} accent={accent} />
         ))}
         {filtered.length === 0 && (
           <div className="ios-card p-8 text-center text-sm" style={{ color: "var(--grid-text-2)" }}>
@@ -73,7 +65,7 @@ export default function Scores() {
   );
 }
 
-function GameCard({ g, fav }) {
+function GameCard({ g, fav, accent }) {
   const isFav = g.home === fav || g.away === fav;
   const isLive = g.status === "LIVE";
   return (
@@ -82,7 +74,7 @@ function GameCard({ g, fav }) {
       animate={{ opacity: 1, y: 0 }}
       className="ios-card p-4"
       data-testid={`game-card-${g.id}`}
-      style={isFav ? { border: "2px solid var(--accent)" } : {}}
+      style={isFav ? { border: `2px solid ${accent}` } : {}}
     >
       <div className="flex items-center justify-between mb-3">
         {isLive ? (
@@ -93,10 +85,10 @@ function GameCard({ g, fav }) {
         ) : g.status === "FINAL" ? (
           <span className="text-[11px] font-bold tracking-wider" style={{ color: "var(--grid-text-2)" }}>FINAL</span>
         ) : (
-          <span className="text-[11px] font-bold tracking-wider" style={{ color: "#FF9500" }}>{g.clock}</span>
+          <span className="text-[11px] font-bold tracking-wider" style={{ color: accent }}>{g.clock}</span>
         )}
         {isFav && (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: `${accent}22`, color: accent }}>
             YOUR TEAM
           </span>
         )}

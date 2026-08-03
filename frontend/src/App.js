@@ -4,7 +4,6 @@ import Home from "./pages/Home";
 import Scores from "./pages/Scores";
 import Leaders from "./pages/Leaders";
 import Compare from "./pages/Compare";
-import Assistant from "./pages/Assistant";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import AuthCallback from "./pages/AuthCallback";
@@ -25,7 +24,6 @@ function AppRouter() {
         <Route path="/scores" element={<Scores />} />
         <Route path="/leaders" element={<Leaders />} />
         <Route path="/compare" element={<Compare />} />
-        <Route path="/ai" element={<Assistant />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="/login" element={<Login />} />
