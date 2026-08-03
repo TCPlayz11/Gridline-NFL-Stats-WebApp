@@ -11,7 +11,8 @@ export const api = axios.create({
 export const fetchTeams = () => api.get("/nfl/teams").then((r) => r.data);
 export const fetchStandings = () => api.get("/nfl/standings").then((r) => r.data);
 export const fetchGames = (params) => api.get("/nfl/games", { params }).then((r) => r.data);
-export const fetchLeaders = (cat, year) => api.get(`/nfl/leaders/${cat}`, { params: year ? { year } : {} }).then((r) => r.data);
+export const fetchLeaders = (cat, year, metric = "yds") =>
+  api.get(`/nfl/leaders/${cat}`, { params: { ...(year ? { year } : {}), metric } }).then((r) => r.data);
 export const fetchFunStats = () => api.get("/nfl/fun-stats").then((r) => r.data);
 export const fetchTeamDetail = (id) => api.get(`/nfl/team/${id}`).then((r) => r.data);
 export const searchPlayers = (q) => api.get(`/nfl/players/search`, { params: { q } }).then((r) => r.data);

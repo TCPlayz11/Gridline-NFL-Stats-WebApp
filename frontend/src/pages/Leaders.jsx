@@ -7,9 +7,14 @@ import { fetchLeaders } from "../lib/api";
 import { useApp } from "../context/AppContext";
 
 const CATS = [
-  { k: "passing", label: "Passing", stat: "yds", cols: ["td", "int", "rating"], colLabels: ["TD", "INT", "RTG"] },
-  { k: "rushing", label: "Rushing", stat: "yds", cols: ["td", "avg", "long"], colLabels: ["TD", "AVG", "LONG"] },
-  { k: "receiving", label: "Receiving", stat: "yds", cols: ["rec", "td", "avg"], colLabels: ["REC", "TD", "AVG"] },
+  { k: "passing", label: "Passing" },
+  { k: "rushing", label: "Rushing" },
+  { k: "receiving", label: "Receiving" },
+];
+
+const METRICS = [
+  { k: "yds", label: "Yards" },
+  { k: "td", label: "Touchdowns" },
 ];
 
 const MEDAL_COLORS = ["#FFD700", "#C0C0C0", "#CD7F32"];
@@ -18,6 +23,7 @@ const YEARS = Array.from({ length: 5 }, (_, i) => NOW_YEAR - i);
 
 export default function Leaders() {
   const [cat, setCat] = useState("passing");
+  const [metric, setMetric] = useState("yds");
   const [year, setYear] = useState(NOW_YEAR);
   const [rows, setRows] = useState([]);
   const [sourceYear, setSourceYear] = useState(null);
@@ -26,16 +32,17 @@ export default function Leaders() {
   const accent = theme === "team" && fav ? fav.primary : "#34C759";
 
   useEffect(() => {
-    fetchLeaders(cat, year !== NOW_YEAR ? year : undefined)
+    fetchLeaders(cat, year !== NOW_YEAR ? year : undefined, metric)
       .then((r) => {
         setRows(r?.rows || []);
         setSourceYear(r?.source_year || null);
       })
       .catch(() => { setRows([]); setSourceYear(null); });
-  }, [cat, year]);
+  }, [cat, year, metric]);
 
-  const conf = CATS.find((c) => c.k === cat);
   const showingFallback = sourceYear && sourceYear !== year;
+  const valueKey = metric === "td" ? "td" : "yds";
+  const valueLabel = metric === "td" ? "TD" : "YDS";
 
   return (
     <div>
@@ -69,11 +76,21 @@ export default function Leaders() {
         )}
       </div>
 
-      <div className="px-5 mb-4">
+      <div className="px-5 mb-3">
         <div className="seg" data-testid="leaders-cat">
           {CATS.map((c) => (
             <button key={c.k} data-active={cat === c.k} onClick={() => setCat(c.k)} data-testid={`cat-${c.k}`}>
               {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-5 mb-4">
+        <div className="seg" data-testid="leaders-metric">
+          {METRICS.map((m) => (
+            <button key={m.k} data-active={metric === m.k} onClick={() => setMetric(m.k)} data-testid={`metric-${m.k}`}>
+              {m.label}
             </button>
           ))}
         </div>
@@ -114,24 +131,13 @@ export default function Leaders() {
                 </div>
               </div>
               <div className="text-right">
-                <div className="font-display font-extrabold text-lg tabular-nums" style={{ color: accent }}>{r[conf.stat]}</div>
-                <div className="text-[10px] uppercase tracking-wider" style={{ color: "var(--grid-text-2)" }}>{conf.stat}</div>
+                <div className="font-display font-extrabold text-lg tabular-nums" style={{ color: accent }}>{r[valueKey]}</div>
+                <div className="text-[10px] uppercase tracking-wider" style={{ color: "var(--grid-text-2)" }}>{valueLabel}</div>
               </div>
             </motion.div>
           );
         })}
       </div>
-
-      {rows.length > 0 && (
-        <div className="px-5 mt-4 grid grid-cols-3 gap-2">
-          {conf.cols.map((c, i) => (
-            <div key={c} className="ios-card p-3 text-center">
-              <div className="text-[10px] uppercase tracking-wider mb-1" style={{ color: "var(--grid-text-2)" }}>{conf.colLabels[i]} leader</div>
-              <div className="font-display font-bold text-sm truncate">{rows.length ? [...rows].sort((a, b) => (c === "int" ? a[c] - b[c] : b[c] - a[c]))[0]?.name : "—"}</div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

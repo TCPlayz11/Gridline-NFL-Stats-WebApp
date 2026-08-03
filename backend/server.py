@@ -169,11 +169,13 @@ async def get_games(week: Optional[int] = None, seasontype: Optional[int] = None
 
 
 @api_router.get("/nfl/leaders/{category}")
-async def get_leaders(category: str, year: Optional[int] = None):
+async def get_leaders(category: str, year: Optional[int] = None, metric: str = "yds"):
     if category not in {"passing", "rushing", "receiving"}:
         raise HTTPException(status_code=404, detail="Unknown category")
-    result = await espn_leaders(category, year=year)
-    return result or {"rows": [], "source_year": None}
+    if metric not in {"yds", "td"}:
+        raise HTTPException(status_code=400, detail="metric must be 'yds' or 'td'")
+    result = await espn_leaders(category, year=year, metric=metric)
+    return result or {"rows": [], "source_year": None, "metric": metric}
 
 
 @api_router.get("/nfl/fun-stats")

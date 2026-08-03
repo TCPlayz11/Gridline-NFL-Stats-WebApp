@@ -244,29 +244,29 @@ async def _resolve_ref(ref: str):
     return await _get_json(url, ttl=3600)
 
 
-async def espn_leaders(category: str, year: Optional[int] = None):
-    cat_map = {"passing": "passingYards", "rushing": "rushingYards", "receiving": "receivingYards"}
-    target = cat_map.get(category)
+async def espn_leaders(category: str, year: Optional[int] = None, metric: str = "yds"):
+    # metric = "yds" or "td"
+    yd_map = {"passing": "passingYards", "rushing": "rushingYards", "receiving": "receivingYards"}
+    td_map = {"passing": "passingTouchdowns", "rushing": "rushingTouchdowns", "receiving": "receivingTouchdowns"}
+    target = (td_map if metric == "td" else yd_map).get(category)
     if not target:
         return None
     explicit = year is not None
     y = year or _current_season_year()
-    rows = await _fetch_leaders(target, y)
+    rows = await _fetch_leaders(target, y, metric)
     used_year = y
-    # Silent fallback: if the caller didn't pick a specific year and current is empty,
-    # walk back up to 2 seasons to the most recent one with data.
     if not rows and not explicit:
         for prev in (y - 1, y - 2):
-            rows = await _fetch_leaders(target, prev)
+            rows = await _fetch_leaders(target, prev, metric)
             if rows:
                 used_year = prev
                 break
     if not rows:
         return None
-    return {"rows": rows, "source_year": used_year}
+    return {"rows": rows, "source_year": used_year, "metric": metric}
 
 
-async def _fetch_leaders(target: str, year: int):
+async def _fetch_leaders(target: str, year: int, metric: str = "yds"):
     url = f"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/{year}/types/2/leaders?limit=10"
     data = await _get_json(url, ttl=3600)
     if not data:
@@ -276,6 +276,7 @@ async def _fetch_leaders(target: str, year: int):
         return None
 
     leaders = cat["leaders"][:10]
+    value_key = "td" if metric == "td" else "yds"
 
     async def fetch_row(i, l):
         ath_ref = (l.get("athlete") or {}).get("$ref")
@@ -294,7 +295,7 @@ async def _fetch_leaders(target: str, year: int):
             "rank": i + 1,
             "name": name,
             "team": t["id"] if t else None,
-            "yds": int(float(l.get("value", 0))),
+            value_key: int(float(l.get("value", 0))),
             "team_info": t,
             "player_id": str(player_id) if player_id else None,
         }
