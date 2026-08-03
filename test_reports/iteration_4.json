@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 4 full-stack regression PASS. Backend: 31/31 pytest (added 6 new year-param cases: standings?year=2024 returns 32 teams with real records incl. BUF 13-4, leaders/passing?year=2024 returns 10 with realistic Josh Allen top+4306 yds, /nfl/games?seasontype=3&week=1&year=2024 returns 6 WC games, seasontype=3&week=5&year=2024 returns exactly 1 Super Bowl, plus invalid-year no-crash regression). Frontend (Playwright, iPhone-13 viewport 390x844): (1) Home quick-links has EXACTLY 2 cards (Live scores + Stat leaders); Search/Compare correctly removed. (2) Home header still shows search-link icon. (3) /settings shows settings-close (X) and clicking it navigates back to /; settings-link correctly absent on that page. (4) /search + /player show star toggles with correct data-testids; favoriting Patrick Mahomes writes gridline-fav-players to localStorage as JSON array with full player payload. (5) After favoriting, Home renders 'Your players' scroll (data-testid='favorite-players-scroll') showing KC · Patrick Mahomes · 3587 YDS · Regular Season. (6) /scores year-picker present, clicking year-2024 triggers real GET /api/nfl/games?...&year=2024. (7) seasontype=3 replaces W1..W5 with post-round-wc/div/conf/sb buttons labeled Wild Card, Divisional, Championship, Super Bowl (no numeric W-buttons visible). (8) WC + year=2024 renders 6 real game cards. (9) /leaders year-picker fires /api/nfl/leaders/passing?year=2024 and 10 rows render. (10) /compare year-picker fires /api/nfl/standings?year=2024 and header records update (verified NE 4-13 vs KC 15-2 for 2024). (11) PlayerDetail split-picker shows exactly [Regular Season, Career] buttons and Career switch works. No regressions detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "espn_client.espn_games passes params['year']=YYYY to ESPN scoreboard, but ESPN's official scoreboard param for season year is 'dates' or 'season' depending on endpoint. Empirically the query WORKS for 2024 postseason (verified 6 WC games, 1 Super Bowl), but if a future ESPN change breaks this the fallback returns [] silently. Consider logging when a year-scoped call returns 0 events so drift is visible.",
+    "espn_leaders currently returns only rank/name/team/yds/team_info — the /nfl/leaders/{cat} endpoint response for a Leaders.jsx category 'passing' expects extra fields td/int/rating to render the TD/INT/RTG mini-leader row. When ESPN returns data (live path) those columns will be blank for the year-scoped view, while mock fallback path has them. Not a functional break but the UI's 3-col mini leaders show blank values on real ESPN years.",
+    "In Scores.jsx line 46 the year-effect dependency is [week, seasontype, year] but the initial mount uses year===NOW_YEAR to omit the param — which is fine, but this also means an explicit click on the current year (2026) after switching from 2024 won't re-fetch (state stays the same). Not a real regression but worth a note.",
+    "PageHeader settings-close uses window.history.length > 1 heuristic to decide back-vs-home; in a fresh tab landed directly on /settings this can be exactly 1 depending on the runtime, so it may fall through to '/'. Behaviour verified once in this test but flaky-prone across browsers.",
+    "AppContext.togglePlayerFavorite persists the whole team_info object into localStorage — fine for a small favorites list, but if the schema ever changes the persisted blob will be stale. Consider persisting id+team_id only and hydrating team_info from the /nfl/teams response at render."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (31/31 pytest)",
+    "frontend": "100% (16/16 flow assertions PASS)"
+  },
+  "test_credentials": "N/A — no user auth exercised. /app/memory/test_credentials.md not present.",
+  "seed_data_creation": "None. Favorited Patrick Mahomes (id=3139477) into localStorage during test; test session localStorage was cleared at start.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend suite is now 31 cases in /app/backend/tests/backend_test.py including a TestYearParam class for iteration-4 scope (year=2024 standings/leaders/games + postseason wc/sb + invalid-year robustness). Run with: `cd /app/backend && REACT_APP_BACKEND_URL=https://gridline-ai.preview.emergentagent.com python -m pytest tests/backend_test.py -v`. Frontend iteration-4 uses these keys: data-testid='year-picker', 'year-{YYYY}', 'post-round-wc|div|conf|sb', 'fav-toggle-{id}', 'fav-player-toggle', 'favorite-players-scroll', 'split-picker', 'settings-close' vs 'settings-link'. localStorage keys in use: gridline-theme, gridline-favorite, gridline-anthropic-key, gridline-fav-players (JSON array).",
+  "verified_capabilities": {
+    "backend_year_param_standings": "verified: ?year=2024 returns 32 teams; BUF 13-4 confirmed; wins==losses sum",
+    "backend_year_param_leaders": "verified: /nfl/leaders/passing?year=2024 top row Josh Allen 4306 yds",
+    "backend_postseason_games": "verified: seasontype=3&week=1&year=2024 -> 6 games; week=5&year=2024 -> exactly 1 game",
+    "frontend_home_quick_links_reduced": "verified: exactly 2 QuickLink anchors (Live scores + Stat leaders); Compare/Search removed",
+    "frontend_settings_close": "verified: /settings shows X icon (data-testid=settings-close), clicking navigates back to /",
+    "frontend_fav_player_toggle_search": "verified: fav-toggle-3139477 writes JSON to gridline-fav-players (full player object)",
+    "frontend_fav_player_toggle_detail": "verified: /player/3139477 shows fav-player-toggle top-right",
+    "frontend_home_favorite_players_scroll": "verified: 'Your players' section renders with headline stat '3587 YDS · Regular Season' for Mahomes",
+    "frontend_scores_year_picker": "verified: clicking year-2024 triggers GET /api/nfl/games with year=2024",
+    "frontend_scores_postseason_round_labels": "verified: seasontype-3 replaces W1..W5 with Wild Card/Divisional/Championship/Super Bowl round buttons; no week-number buttons remain",
+    "frontend_scores_wc_2024_renders_6_games": "verified: 6 game-card-* rows after clicking post-round-wc with year=2024",
+    "frontend_leaders_year_picker": "verified: clicking year-2024 fires /api/nfl/leaders/passing?year=2024; 10 rows render",
+    "frontend_compare_year_picker": "verified: clicking year-2024 fires /api/nfl/standings?year=2024; header shows NE 4-13 vs KC 15-2 (real 2024 records)",
+    "frontend_player_split_picker": "verified: PlayerDetail seg control shows [Regular Season, Career] and Career switches active stats"
+  },
+  "rca of the issue": "N/A — no issues found in this iteration."
+}

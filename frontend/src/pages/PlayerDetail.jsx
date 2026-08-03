@@ -1,22 +1,37 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Star } from "lucide-react";
 import TeamBadge from "../components/gridline/TeamBadge";
 import { fetchPlayer } from "../lib/api";
 import { motion } from "framer-motion";
+import { useApp } from "../context/AppContext";
+import { toast } from "sonner";
 
 export default function PlayerDetail() {
   const { id } = useParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [split, setSplit] = useState(null);
+  const { togglePlayerFavorite, isPlayerFavorited } = useApp();
 
   useEffect(() => {
     setLoading(true);
-    fetchPlayer(id).then(setData).catch(() => setData(null)).finally(() => setLoading(false));
+    fetchPlayer(id)
+      .then((d) => { setData(d); setSplit(d?.stats?.[0]?.split || null); })
+      .catch(() => setData(null))
+      .finally(() => setLoading(false));
   }, [id]);
 
   const p = data?.player;
   const stats = data?.stats || [];
+  const activeSplit = stats.find((s) => s.split === split) || stats[0];
+  const favorited = p ? isPlayerFavorited(p.id) : false;
+
+  const toggleFav = () => {
+    if (!p) return;
+    togglePlayerFavorite(p);
+    toast.success(favorited ? `Removed ${p.name} from favorites` : `Added ${p.name} to favorites`);
+  };
 
   return (
     <div>
@@ -24,7 +39,18 @@ export default function PlayerDetail() {
         <Link to="/search" className="tap w-10 h-10 rounded-full flex items-center justify-center" style={{ background: "var(--grid-surface)" }}>
           <ArrowLeft size={18} />
         </Link>
-        <h1 className="team-hero-title font-display text-xl font-bold">Player profile</h1>
+        <h1 className="team-hero-title font-display text-xl font-bold flex-1">Player profile</h1>
+        {p && (
+          <button
+            onClick={toggleFav}
+            data-testid="fav-player-toggle"
+            aria-label={favorited ? "Unfavorite player" : "Favorite player"}
+            className="tap w-10 h-10 rounded-full flex items-center justify-center"
+            style={{ background: favorited ? "#FFCC00" : "var(--grid-surface)" }}
+          >
+            <Star size={18} color={favorited ? "#fff" : "var(--grid-text)"} fill={favorited ? "#fff" : "none"} />
+          </button>
+        )}
       </div>
 
       {loading && <div className="px-5 text-sm text-center" style={{ color: "var(--grid-text-2)" }}>Loading…</div>}
@@ -39,8 +65,7 @@ export default function PlayerDetail() {
               data-testid="player-card"
               style={{
                 background: `linear-gradient(135deg, ${p.team_info?.primary} 0%, ${p.team_info?.secondary} 130%)`,
-                color: "#fff",
-                border: "none",
+                color: "#fff", border: "none",
               }}
             >
               {p.headshot ? (
@@ -59,20 +84,34 @@ export default function PlayerDetail() {
             </motion.div>
           </div>
 
-          {stats.length > 0 ? (
-            stats.map((split, si) => (
-              <div key={si} className="px-5 mt-4">
-                <div className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>{split.split}</div>
-                <div className="ios-card p-4 grid grid-cols-3 gap-4" data-testid={`stats-split-${si}`}>
-                  {split.stats.slice(0, 12).map((s, i) => (
-                    <div key={i}>
-                      <div className="text-[10px] uppercase tracking-wider" style={{ color: "var(--grid-text-2)" }}>{s.label || s.name}</div>
-                      <div className="font-display font-extrabold text-lg tabular-nums leading-tight">{s.value ?? "—"}</div>
-                    </div>
-                  ))}
-                </div>
+          {stats.length > 0 && (
+            <div className="px-5 mt-4">
+              <div className="seg" data-testid="split-picker">
+                {stats.map((s) => (
+                  <button
+                    key={s.split}
+                    data-active={(activeSplit?.split === s.split)}
+                    onClick={() => setSplit(s.split)}
+                    data-testid={`split-${(s.split || "").replace(/\s+/g, "-").toLowerCase()}`}
+                  >
+                    {s.split}
+                  </button>
+                ))}
               </div>
-            ))
+            </div>
+          )}
+
+          {activeSplit ? (
+            <div className="px-5 mt-3">
+              <div className="ios-card p-4 grid grid-cols-3 gap-4" data-testid="stats-grid">
+                {activeSplit.stats.slice(0, 15).map((s, i) => (
+                  <div key={i}>
+                    <div className="text-[10px] uppercase tracking-wider" style={{ color: "var(--grid-text-2)" }}>{s.label || s.name}</div>
+                    <div className="font-display font-extrabold text-lg tabular-nums leading-tight">{s.value ?? "—"}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="px-5 mt-4">
               <div className="ios-card p-6 text-center text-sm" style={{ color: "var(--grid-text-2)" }}>
@@ -84,7 +123,7 @@ export default function PlayerDetail() {
       )}
 
       {!loading && !p && (
-        <div className="px-5 text-sm text-center" style={{ color: "var(--grid-text-2)" }}>Couldn't load that player.</div>
+        <div className="px-5 text-sm text-center" style={{ color: "var(--grid-text-2)" }}>Couldn&apos;t load that player.</div>
       )}
     </div>
   );

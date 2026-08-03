@@ -158,8 +158,8 @@ async def get_teams():
 
 
 @api_router.get("/nfl/standings")
-async def get_standings():
-    return await espn_standings()
+async def get_standings(year: Optional[int] = None):
+    return await espn_standings(year=year)
 
 
 @api_router.get("/nfl/games")
@@ -168,10 +168,10 @@ async def get_games(week: Optional[int] = None, seasontype: Optional[int] = None
 
 
 @api_router.get("/nfl/leaders/{category}")
-async def get_leaders(category: str):
+async def get_leaders(category: str, year: Optional[int] = None):
     if category not in LEADERS:
         raise HTTPException(status_code=404, detail="Unknown category")
-    live = await espn_leaders(category)
+    live = await espn_leaders(category, year=year)
     if live:
         return live
     enriched = [{**row, "team_info": team_by_id(row["team"])} for row in LEADERS[category]]

@@ -2,21 +2,27 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import PageHeader from "../components/gridline/PageHeader";
 import TeamBadge from "../components/gridline/TeamBadge";
-import { fetchStandings } from "../lib/api";
+import { fetchStandingsYear } from "../lib/api";
 import { useApp } from "../context/AppContext";
 import {
   BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Cell,
 } from "recharts";
 
+const NOW_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 5 }, (_, i) => NOW_YEAR - i);
+
 export default function Compare() {
-  const { favoriteTeam, teams } = useApp();
+  const { favoriteTeam, teams, theme } = useApp();
+  const [year, setYear] = useState(NOW_YEAR);
   const [standings, setStandings] = useState([]);
   const [teamA, setTeamA] = useState(favoriteTeam);
   const [teamB, setTeamB] = useState("KC");
+  const fav = teams.find((t) => t.id === favoriteTeam);
+  const accent = theme === "team" && fav ? fav.primary : "#AF52DE";
 
   useEffect(() => {
-    fetchStandings().then(setStandings);
-  }, []);
+    fetchStandingsYear(year !== NOW_YEAR ? year : undefined).then(setStandings).catch(() => setStandings([]));
+  }, [year]);
 
   const a = standings.find((t) => t.id === teamA);
   const b = standings.find((t) => t.id === teamB);
@@ -33,7 +39,26 @@ export default function Compare() {
 
   return (
     <div>
-      <PageHeader eyebrow="Head to head" title="Compare" accent="#AF52DE" />
+      <PageHeader eyebrow="Head to head" title="Compare" accent={theme === "team" && fav ? "#FFFFFF" : "#AF52DE"} />
+
+      <div className="px-5 mb-3 flex items-center gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider team-hero-sub" style={{ color: "var(--grid-text-2)" }}>Season</span>
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar" data-testid="year-picker">
+          {YEARS.map((y) => (
+            <button
+              key={y}
+              onClick={() => setYear(y)}
+              data-testid={`year-${y}`}
+              className="shrink-0 px-3 py-1 rounded-full text-xs font-bold border"
+              style={year === y
+                ? { background: accent, color: "#fff", borderColor: accent }
+                : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+            >
+              {y}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="px-5 grid grid-cols-2 gap-3 mb-4">
         <TeamPicker label="Team A" value={teamA} onChange={setTeamA} teams={teams} exclude={teamB} testid="picker-a" />
@@ -51,7 +76,7 @@ export default function Compare() {
                   <div className="text-[11px]" style={{ color: "var(--grid-text-2)" }}>{a.wins}-{a.losses}</div>
                 </div>
               </div>
-              <div className="font-display text-sm font-extrabold" style={{ color: "#AF52DE" }}>VS</div>
+              <div className="font-display text-sm font-extrabold" style={{ color: accent }}>VS</div>
               <div className="flex items-center gap-2">
                 <div className="text-right">
                   <div className="font-display font-bold">{b.abbr}</div>
@@ -64,7 +89,7 @@ export default function Compare() {
 
           <div className="px-5 mt-3">
             <div className="ios-card p-4" data-testid="compare-chart">
-              <div className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>Head to head</div>
+              <div className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: "var(--grid-text-2)" }}>Head to head · {year}</div>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="4 4" vertical={false} />
@@ -89,6 +114,14 @@ export default function Compare() {
             <StatCard label="Win %" a={a} b={b} k="win_pct" format={(v) => `${Math.round(v * 100)}%`} />
           </div>
         </>
+      )}
+
+      {(!a || !b) && (
+        <div className="px-5 mt-4">
+          <div className="ios-card p-6 text-center text-sm" style={{ color: "var(--grid-text-2)" }}>
+            Loading {year} standings…
+          </div>
+        </div>
       )}
     </div>
   );

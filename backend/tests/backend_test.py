@@ -250,6 +250,77 @@ class TestAiChatOwnKey:
 
 
 # ---------- Auth endpoints (guards) ----------
+# ---------- Iteration 4: year param support ----------
+class TestYearParam:
+    """Iteration 4: /standings, /leaders, /games all accept optional ?year=YYYY."""
+
+    def test_standings_year_2024_has_32_teams_with_real_records(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/standings", params={"year": 2024})
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list)
+        assert len(data) == 32, f"expected 32 teams for 2024, got {len(data)}"
+        # Verify real data (BUF should have ~13-4 record from the 2024 season)
+        buf = next((t for t in data if t["id"] == "BUF"), None)
+        assert buf is not None
+        assert buf["wins"] + buf["losses"] >= 17, f"BUF 2024 games total looks off: {buf}"
+        # Sum wins must equal sum losses across the league
+        total_wins = sum(t["wins"] for t in data)
+        total_losses = sum(t["losses"] for t in data)
+        assert total_wins == total_losses, f"wins {total_wins} != losses {total_losses}"
+
+    def test_leaders_passing_year_2024_top_is_real_qb(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/leaders/passing", params={"year": 2024})
+        assert r.status_code == 200
+        rows = r.json()
+        assert isinstance(rows, list)
+        assert len(rows) == 10, f"expected 10 leaders, got {len(rows)}"
+        # Top passer should be a real name and have yds > 3000
+        top = rows[0]
+        assert top.get("name")
+        assert top.get("yds", 0) >= 3000, f"top passer yds looks off: {top}"
+        assert top.get("team_info", {}).get("id") == top.get("team")
+
+    def test_leaders_rushing_year_2024(self, api_client):
+        r = api_client.get(f"{BASE_URL}/api/nfl/leaders/rushing", params={"year": 2024})
+        assert r.status_code == 200
+        rows = r.json()
+        assert isinstance(rows, list)
+        assert len(rows) == 10
+
+    def test_games_postseason_week_1_year_2024_returns_wild_card(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"seasontype": 3, "week": 1, "year": 2024},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert isinstance(games, list)
+        assert len(games) >= 4, f"expected >=4 wild card games, got {len(games)}"
+        for g in games:
+            assert g.get("home_team") and g.get("away_team")
+            assert g["status"] in {"SCHEDULED", "LIVE", "FINAL"}
+
+    def test_games_postseason_week_5_year_2024_returns_super_bowl(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"seasontype": 3, "week": 5, "year": 2024},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert isinstance(games, list)
+        assert len(games) == 1, f"expected exactly 1 Super Bowl game, got {len(games)}: {games}"
+
+    def test_games_year_invalid_no_500(self, api_client):
+        # Very old year -> should not crash, may return empty
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"seasontype": 3, "week": 1, "year": 1985},
+        )
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
+
+
 class TestAuthGuards:
     def test_me_without_auth_401(self):
         r = requests.get(f"{BASE_URL}/api/auth/me")

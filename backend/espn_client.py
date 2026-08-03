@@ -98,10 +98,13 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
 
 
 # ---------- standings ----------
-async def espn_standings():
-    data = await _get_json(f"https://site.api.espn.com/apis/v2/sports/football/nfl/standings", ttl=60)
+async def espn_standings(year: Optional[int] = None):
+    params = {}
+    if year:
+        params["season"] = year
+    data = await _get_json(f"https://site.api.espn.com/apis/v2/sports/football/nfl/standings", params=params or None, ttl=60)
     if not data or not data.get("children"):
-        return mock_standings()
+        return mock_standings() if not year else []
     entries = []
     total_games = 0
     for conf in data["children"]:
@@ -131,14 +134,15 @@ async def espn_standings():
                 "papg": round(pa / games, 1) if games else 0,
             })
     if total_games == 0:
-        return mock_standings()
-    return entries if entries else mock_standings()
+        return mock_standings() if not year else entries
+    return entries if entries else (mock_standings() if not year else [])
 
 
 # ---------- leaders ----------
-async def espn_leaders(category: str):
+async def espn_leaders(category: str, year: Optional[int] = None):
     cat_map = {"passing": "passingYards", "rushing": "rushingYards", "receiving": "receivingYards"}
-    data = await _get_json(f"{ESPN_BASE}/leaders", ttl=60)
+    params = {"season": year} if year else None
+    data = await _get_json(f"{ESPN_BASE}/leaders", params=params, ttl=60)
     if data and data.get("leaders", {}).get("categories"):
         target = cat_map.get(category)
         for c in data["leaders"]["categories"]:

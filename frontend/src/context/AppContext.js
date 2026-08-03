@@ -6,20 +6,19 @@ const AppContext = createContext(null);
 const THEME_KEY = "gridline-theme";
 const FAV_KEY = "gridline-favorite";
 const AI_KEY = "gridline-anthropic-key";
+const FAV_PLAYERS_KEY = "gridline-fav-players";
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
-  const [favoriteTeam, setFavoriteTeamState] = useState(
-    localStorage.getItem(FAV_KEY) || "NE"
-  );
-  const [theme, setThemeState] = useState(
-    localStorage.getItem(THEME_KEY) || "light"
-  );
+  const [favoriteTeam, setFavoriteTeamState] = useState(localStorage.getItem(FAV_KEY) || "NE");
+  const [theme, setThemeState] = useState(localStorage.getItem(THEME_KEY) || "light");
   const [teams, setTeams] = useState([]);
-  const [anthropicKey, setAnthropicKeyState] = useState(
-    localStorage.getItem(AI_KEY) || ""
-  );
+  const [anthropicKey, setAnthropicKeyState] = useState(localStorage.getItem(AI_KEY) || "");
+  const [favoritePlayers, setFavoritePlayersState] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(FAV_PLAYERS_KEY) || "[]"); }
+    catch { return []; }
+  });
 
   useEffect(() => {
     fetchTeams().then(setTeams).catch(() => {});
@@ -49,7 +48,6 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-theme", theme === "dark" ? "dark" : theme === "team" ? "team" : "light");
-
     if (theme === "team") {
       const t = teams.find((x) => x.id === favoriteTeam);
       if (t) {
@@ -66,43 +64,49 @@ export function AppProvider({ children }) {
     }
   }, [theme, favoriteTeam, teams]);
 
-  const setFavoriteTeam = useCallback(
-    async (teamId) => {
-      setFavoriteTeamState(teamId);
-      localStorage.setItem(FAV_KEY, teamId);
-      if (user) {
-        try {
-          const updated = await patchMe({ favorite_team: teamId });
-          setUser(updated);
-        } catch (_e) { /* ignore */ }
-      }
-    },
-    [user]
-  );
+  const setFavoriteTeam = useCallback(async (teamId) => {
+    setFavoriteTeamState(teamId);
+    localStorage.setItem(FAV_KEY, teamId);
+    if (user) {
+      try { const updated = await patchMe({ favorite_team: teamId }); setUser(updated); }
+      catch (_e) { /* ignore */ }
+    }
+  }, [user]);
 
-  const setTheme = useCallback(
-    async (t) => {
-      setThemeState(t);
-      localStorage.setItem(THEME_KEY, t);
-      if (user) {
-        try {
-          const updated = await patchMe({ theme: t });
-          setUser(updated);
-        } catch (_e) { /* ignore */ }
-      }
-    },
-    [user]
-  );
+  const setTheme = useCallback(async (t) => {
+    setThemeState(t);
+    localStorage.setItem(THEME_KEY, t);
+    if (user) {
+      try { const updated = await patchMe({ theme: t }); setUser(updated); }
+      catch (_e) { /* ignore */ }
+    }
+  }, [user]);
 
   const setAnthropicKey = useCallback((key) => {
     const trimmed = (key || "").trim();
-    if (trimmed) {
-      localStorage.setItem(AI_KEY, trimmed);
-    } else {
-      localStorage.removeItem(AI_KEY);
-    }
+    if (trimmed) localStorage.setItem(AI_KEY, trimmed);
+    else localStorage.removeItem(AI_KEY);
     setAnthropicKeyState(trimmed);
   }, []);
+
+  const togglePlayerFavorite = useCallback((player) => {
+    setFavoritePlayersState((prev) => {
+      const exists = prev.find((p) => String(p.id) === String(player.id));
+      let next;
+      if (exists) next = prev.filter((p) => String(p.id) !== String(player.id));
+      else next = [...prev, {
+        id: player.id, name: player.name, team: player.team,
+        team_info: player.team_info, position: player.position, headshot: player.headshot,
+      }];
+      localStorage.setItem(FAV_PLAYERS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const isPlayerFavorited = useCallback((id) =>
+    favoritePlayers.some((p) => String(p.id) === String(id)),
+    [favoritePlayers]
+  );
 
   return (
     <AppContext.Provider
@@ -112,6 +116,7 @@ export function AppProvider({ children }) {
         theme, setTheme,
         teams,
         anthropicKey, setAnthropicKey,
+        favoritePlayers, togglePlayerFavorite, isPlayerFavorited,
       }}
     >
       {children}

@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ChevronRight, Flame } from "lucide-react";
+import { ChevronRight, Flame, Star } from "lucide-react";
 import PageHeader from "../components/gridline/PageHeader";
 import TeamBadge from "../components/gridline/TeamBadge";
-import { fetchGames, fetchFunStats } from "../lib/api";
+import FavoritePlayerCard from "../components/gridline/FavoritePlayerCard";
+import { fetchGames, fetchFunStats, fetchPlayer } from "../lib/api";
 import { useApp } from "../context/AppContext";
 
 const ACCENTS = { blue: "#007AFF", purple: "#AF52DE", orange: "#FF9500", green: "#34C759", pink: "#FF2D55" };
 
 export default function Home() {
-  const { user, favoriteTeam, teams, theme } = useApp();
+  const { user, favoriteTeam, teams, theme, favoritePlayers } = useApp();
   const [games, setGames] = useState([]);
   const [fun, setFun] = useState([]);
+  const [playerStats, setPlayerStats] = useState({}); // {id: {value, label}}
 
   useEffect(() => {
     fetchGames().then(setGames).catch(() => {});
@@ -22,6 +24,21 @@ export default function Home() {
     }, 20000);
     return () => clearInterval(iv);
   }, []);
+
+  // For each favorite player, fetch top stat once
+  useEffect(() => {
+    let cancelled = false;
+    favoritePlayers.forEach((p) => {
+      if (playerStats[p.id]) return;
+      fetchPlayer(p.id).then((d) => {
+        if (cancelled) return;
+        const stat = pickHeadlineStat(d);
+        if (stat) setPlayerStats((prev) => ({ ...prev, [p.id]: stat }));
+      }).catch(() => {});
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [favoritePlayers.length]);
 
   const fav = teams.find((t) => t.id === favoriteTeam);
   const live = games.find((g) => g.status === "LIVE");
@@ -42,8 +59,7 @@ export default function Home() {
             data-testid="favorite-team-card"
             style={{
               background: `linear-gradient(135deg, ${fav.primary} 0%, ${fav.secondary} 120%)`,
-              color: "#fff",
-              border: "none",
+              color: "#fff", border: "none",
             }}
           >
             <Link to={`/team/${fav.id}`} className="tap p-5 flex items-center gap-4 block">
@@ -93,6 +109,25 @@ export default function Home() {
         </div>
       )}
 
+      {favoritePlayers.length > 0 && (
+        <div className="mt-6">
+          <div className="px-5 flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Star size={16} color={theme === "team" && fav ? "#FFFFFF" : "#FFCC00"} fill="#FFCC00" />
+              <h2 className="team-hero-sub font-display text-lg font-bold">Your players</h2>
+            </div>
+            <Link to="/search" className="text-[11px] font-semibold" style={{ color: theme === "team" && fav ? "#FFFFFF" : "var(--grid-text-2)" }}>
+              Add more
+            </Link>
+          </div>
+          <div className="flex gap-3 px-5 overflow-x-auto no-scrollbar pb-2" data-testid="favorite-players-scroll">
+            {favoritePlayers.map((p) => (
+              <FavoritePlayerCard key={p.id} player={p} stat={playerStats[p.id]} />
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mt-6">
         <div className="px-5 flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
@@ -127,11 +162,23 @@ export default function Home() {
       <div className="px-5 mt-6 grid grid-cols-2 gap-3" data-testid="quick-links">
         <QuickLink to="/scores" label="Live scores" color="#FF9500" desc="Watch games in real time" />
         <QuickLink to="/leaders" label="Stat leaders" color="#34C759" desc="Top passers, rushers, receivers" />
-        <QuickLink to="/compare" label="Compare teams" color="#AF52DE" desc="Head to head visualized" />
-        <QuickLink to="/search" label="Player search" color="#007AFF" desc="Find any active NFL player" />
       </div>
     </div>
   );
+}
+
+function pickHeadlineStat(playerDetail) {
+  const stats = playerDetail?.stats || [];
+  const reg = stats.find((s) => (s.split || "").toLowerCase().includes("regular")) || stats[0];
+  if (!reg) return null;
+  // Try common headline labels in order
+  const priorities = ["YDS", "TD", "REC", "RTG"];
+  for (const label of priorities) {
+    const found = reg.stats?.find((r) => (r.label || "").toUpperCase() === label && r.value);
+    if (found) return { value: found.value, label: `${label} · ${reg.split}` };
+  }
+  const first = reg.stats?.find((r) => r.value);
+  return first ? { value: first.value, label: `${first.label} · ${reg.split}` } : null;
 }
 
 function GameRow({ team, score }) {

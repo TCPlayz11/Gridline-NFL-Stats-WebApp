@@ -5,10 +5,21 @@ import TeamBadge from "../components/gridline/TeamBadge";
 import { fetchGames } from "../lib/api";
 import { useApp } from "../context/AppContext";
 
+const NOW_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 5 }, (_, i) => NOW_YEAR - i); // last 5 seasons
+
 const SEASON_TYPES = [
   { v: 1, label: "Pre", weeks: 4 },
   { v: 2, label: "Reg", weeks: 18 },
-  { v: 3, label: "Post", weeks: 5 },
+  { v: 3, label: "Post" },
+];
+
+// Postseason week mapping: 1=Wild Card, 2=Divisional, 3=Championship, 5=Super Bowl
+const POST_WEEKS = [
+  { v: 1, short: "WC", label: "Wild Card" },
+  { v: 2, short: "DIV", label: "Divisional" },
+  { v: 3, short: "CONF", label: "Championship" },
+  { v: 5, short: "SB", label: "Super Bowl" },
 ];
 
 export default function Scores() {
@@ -16,20 +27,23 @@ export default function Scores() {
   const [filter, setFilter] = useState("all");
   const [seasontype, setSeasontype] = useState(2);
   const [week, setWeek] = useState(null); // null = current
+  const [year, setYear] = useState(NOW_YEAR);
   const { favoriteTeam, theme, teams } = useApp();
   const fav = teams.find((t) => t.id === favoriteTeam);
   const accent = theme === "team" && fav ? fav.primary : "#FF9500";
+  const headerAccent = theme === "team" && fav ? "#FFFFFF" : accent;
 
   useEffect(() => {
     const params = {};
     if (week) params.week = week;
     if (seasontype) params.seasontype = seasontype;
+    if (year && year !== NOW_YEAR) params.year = year;
     fetchGames(params).then(setGames).catch(() => setGames([]));
     const iv = setInterval(() => {
       fetchGames(params).then(setGames).catch(() => {});
     }, 20000);
     return () => clearInterval(iv);
-  }, [week, seasontype]);
+  }, [week, seasontype, year]);
 
   const filtered = games.filter((g) => {
     if (filter === "live") return g.status === "LIVE";
@@ -38,13 +52,31 @@ export default function Scores() {
     return true;
   });
 
-  const st = SEASON_TYPES.find((s) => s.v === seasontype) || SEASON_TYPES[1];
-  const weeks = Array.from({ length: st.weeks }, (_, i) => i + 1);
-
   return (
     <div>
-      <PageHeader eyebrow="Scoreboard" title="Scores" accent={theme === "team" && fav ? "#FFFFFF" : accent} />
+      <PageHeader eyebrow="Scoreboard" title="Scores" accent={headerAccent} />
 
+      {/* Year picker */}
+      <div className="px-5 mb-3 flex items-center gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider team-hero-sub" style={{ color: "var(--grid-text-2)" }}>Season</span>
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar" data-testid="year-picker">
+          {YEARS.map((y) => (
+            <button
+              key={y}
+              onClick={() => setYear(y)}
+              data-testid={`year-${y}`}
+              className="shrink-0 px-3 py-1 rounded-full text-xs font-bold border"
+              style={year === y
+                ? { background: accent, color: "#fff", borderColor: accent }
+                : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+            >
+              {y}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Season type */}
       <div className="px-5 mb-3">
         <div className="seg" data-testid="season-type">
           {SEASON_TYPES.map((s) => (
@@ -60,6 +92,7 @@ export default function Scores() {
         </div>
       </div>
 
+      {/* Week / round picker */}
       <div className="px-5 mb-3">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" data-testid="week-picker">
           <button
@@ -71,22 +104,39 @@ export default function Scores() {
               ? { background: accent, color: "#fff", borderColor: accent }
               : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
           >
-            Now
+            {seasontype === 3 ? "All" : "Now"}
           </button>
-          {weeks.map((w) => (
-            <button
-              key={w}
-              data-active={week === w}
-              onClick={() => setWeek(w)}
-              data-testid={`week-${w}`}
-              className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border"
-              style={week === w
-                ? { background: accent, color: "#fff", borderColor: accent }
-                : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
-            >
-              W{w}
-            </button>
-          ))}
+          {seasontype === 3 ? (
+            POST_WEEKS.map((w) => (
+              <button
+                key={w.v}
+                data-active={week === w.v}
+                onClick={() => setWeek(w.v)}
+                data-testid={`post-round-${w.short.toLowerCase()}`}
+                className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border"
+                style={week === w.v
+                  ? { background: accent, color: "#fff", borderColor: accent }
+                  : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+              >
+                {w.label}
+              </button>
+            ))
+          ) : (
+            Array.from({ length: SEASON_TYPES.find((s) => s.v === seasontype)?.weeks || 18 }, (_, i) => i + 1).map((w) => (
+              <button
+                key={w}
+                data-active={week === w}
+                onClick={() => setWeek(w)}
+                data-testid={`week-${w}`}
+                className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border"
+                style={week === w
+                  ? { background: accent, color: "#fff", borderColor: accent }
+                  : { background: "var(--grid-surface)", color: "var(--grid-text)", borderColor: "var(--grid-border)" }}
+              >
+                W{w}
+              </button>
+            ))
+          )}
         </div>
       </div>
 
