@@ -2,6 +2,7 @@
 import httpx
 import time
 import asyncio
+import re
 from typing import Optional
 from nfl_data import TEAMS, team_by_id
 
@@ -130,31 +131,74 @@ async def espn_standings(year: Optional[int] = None):
 
 
 # ---------- leaders ----------
+ESPN_TEAM_ID_TO_ABBR = {
+    "22": "ARI", "1": "ATL", "33": "BAL", "2": "BUF", "29": "CAR", "3": "CHI",
+    "4": "CIN", "5": "CLE", "6": "DAL", "7": "DEN", "8": "DET", "9": "GB",
+    "34": "HOU", "11": "IND", "30": "JAX", "12": "KC", "13": "LV", "24": "LAC",
+    "14": "LAR", "15": "MIA", "16": "MIN", "17": "NE", "18": "NO", "19": "NYG",
+    "20": "NYJ", "21": "PHI", "23": "PIT", "25": "SF", "26": "SEA", "27": "TB",
+    "10": "TEN", "28": "WSH",
+}
+
+
+async def _resolve_ref(ref: str):
+    """Fetch an ESPN $ref URL and return JSON."""
+    if not ref:
+        return None
+    # Normalize
+    url = ref if ref.startswith("http") else "https:" + ref if ref.startswith("//") else "https://sports.core.api.espn.com" + ref
+    return await _get_json(url, ttl=3600)
+
+
 async def espn_leaders(category: str, year: Optional[int] = None):
     cat_map = {"passing": "passingYards", "rushing": "rushingYards", "receiving": "receivingYards"}
-    params = {"season": year} if year else None
-    data = await _get_json(f"{ESPN_BASE}/leaders", params=params, ttl=60)
-    if data and data.get("leaders", {}).get("categories"):
-        target = cat_map.get(category)
-        for c in data["leaders"]["categories"]:
-            if c.get("name") == target:
-                rows = []
-                for i, l in enumerate(c.get("leaders", [])[:10]):
-                    ath = l.get("athlete", {})
-                    tm = l.get("team", {})
-                    t = _team(tm.get("abbreviation", ""))
-                    if not t:
-                        continue
-                    rows.append({
-                        "rank": i + 1,
-                        "name": ath.get("displayName", ""),
-                        "team": t["id"],
-                        "yds": int(float(l.get("value", 0))),
-                        "team_info": t,
-                    })
-                if rows:
-                    return rows
-    return None
+    target = cat_map.get(category)
+    if not target:
+        return None
+    y = year or _current_season_year()
+    url = f"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/{y}/types/2/leaders?limit=10"
+    data = await _get_json(url, ttl=3600)
+    if not data:
+        return None
+    cat = next((c for c in data.get("categories", []) if c.get("name") == target), None)
+    if not cat or not cat.get("leaders"):
+        return None
+
+    leaders = cat["leaders"][:10]
+
+    async def fetch_row(i, l):
+        ath_ref = (l.get("athlete") or {}).get("$ref")
+        team_ref = (l.get("team") or {}).get("$ref")
+        # Extract team ID from ref (last path segment before ?)
+        team_id_num = None
+        if team_ref:
+            m = re.search(r"/teams/(\d+)", team_ref)
+            if m:
+                team_id_num = m.group(1)
+        abbr = ESPN_TEAM_ID_TO_ABBR.get(team_id_num) if team_id_num else None
+        t = _team(abbr) if abbr else None
+        ath = await _resolve_ref(ath_ref) if ath_ref else None
+        name = (ath or {}).get("displayName") or (ath or {}).get("fullName") or ""
+        player_id = (ath or {}).get("id")
+        return {
+            "rank": i + 1,
+            "name": name,
+            "team": t["id"] if t else None,
+            "yds": int(float(l.get("value", 0))),
+            "team_info": t,
+            "player_id": str(player_id) if player_id else None,
+        }
+
+    rows = await asyncio.gather(*[fetch_row(i, l) for i, l in enumerate(leaders)])
+    rows = [r for r in rows if r["team"] and r["name"]]
+    return rows if rows else None
+
+
+def _current_season_year() -> int:
+    """NFL season year — season year rolls over in August."""
+    from datetime import datetime
+    now = datetime.now()
+    return now.year if now.month >= 8 else now.year - 1
 
 
 # ---------- fun stats ----------
