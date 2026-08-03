@@ -145,6 +145,14 @@ export default function Home() {
               </span>
             )}
           </div>
+          <Link
+            to="/standings"
+            data-testid="home-standings-link"
+            className="text-[11px] font-semibold flex items-center gap-0.5"
+            style={{ color: theme === "team" && fav ? "#FFFFFF" : "var(--grid-text-2)" }}
+          >
+            Standings <ChevronRight size={12} />
+          </Link>
         </div>
         {fun.cards.length === 0 ? (
           <div className="px-5">

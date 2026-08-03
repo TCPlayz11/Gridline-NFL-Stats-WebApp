@@ -11,6 +11,7 @@ import PlayerSearch from "./pages/PlayerSearch";
 import PlayerDetail from "./pages/PlayerDetail";
 import TeamDetail from "./pages/TeamDetail";
 import Assistant from "./pages/Assistant";
+import Standings from "./pages/Standings";
 import AppShell from "./components/gridline/AppShell";
 import { Toaster } from "sonner";
 import "./index.css";
@@ -32,6 +33,7 @@ function AppRouter() {
         <Route path="/search" element={<PlayerSearch />} />
         <Route path="/player/:id" element={<PlayerDetail />} />
         <Route path="/team/:id" element={<TeamDetail />} />
+        <Route path="/standings" element={<Standings />} />
         <Route path="/ai" element={<Assistant />} />
       </Route>
       <Route path="/login" element={<Login />} />
