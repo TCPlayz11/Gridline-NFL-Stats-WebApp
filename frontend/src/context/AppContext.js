@@ -7,6 +7,7 @@ const THEME_KEY = "gridline-theme";
 const FAV_KEY = "gridline-favorite";
 const AI_KEY = "gridline-anthropic-key";
 const FAV_PLAYERS_KEY = "gridline-fav-players";
+const TZ_KEY = "gridline-timezone";
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -19,6 +20,7 @@ export function AppProvider({ children }) {
     try { return JSON.parse(localStorage.getItem(FAV_PLAYERS_KEY) || "[]"); }
     catch { return []; }
   });
+  const [timezone, setTimezoneState] = useState(localStorage.getItem(TZ_KEY) || "America/New_York");
 
   useEffect(() => {
     fetchTeams().then(setTeams).catch(() => {});
@@ -108,6 +110,11 @@ export function AppProvider({ children }) {
     [favoritePlayers]
   );
 
+  const setTimezone = useCallback((tz) => {
+    setTimezoneState(tz);
+    localStorage.setItem(TZ_KEY, tz);
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -117,6 +124,7 @@ export function AppProvider({ children }) {
         teams,
         anthropicKey, setAnthropicKey,
         favoritePlayers, togglePlayerFavorite, isPlayerFavorited,
+        timezone, setTimezone,
       }}
     >
       {children}

@@ -433,6 +433,128 @@ class TestScoresYearPickerFix:
         assert opener["home_score"] == 27 and opener["away_score"] == 20
 
 
+# ---------- Iteration 6: HOF filter + venue/primetime enrichment ----------
+class TestSeasonTypeFilteringAndEnrichment:
+    """HOF preseason game must NOT leak into 2026 Reg/Post views.
+    All games must carry date/venue/network/primetime fields."""
+
+    def test_2026_reg_w1_has_no_hof_game(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"year": 2026, "seasontype": 2, "week": 1},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert len(games) == 16, f"expected 16 Reg W1 games, got {len(games)}"
+        # No HOF venue should appear
+        for g in games:
+            venue = (g.get("venue_name") or "")
+            assert "Tom Benson" not in venue and "Hall of Fame" not in venue, (
+                f"HOF game leaked into 2026 Reg W1: {g}"
+            )
+            # All events must be SCHEDULED (2026 season hasn't kicked off)
+            assert g["status"] == "SCHEDULED"
+            # seasontype filter applied
+            assert g.get("seasontype") == 2, f"unexpected seasontype: {g}"
+
+    def test_2026_pre_w1_only_hof_game(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"year": 2026, "seasontype": 1, "week": 1},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert len(games) == 1, f"expected exactly 1 HOF game in Pre W1, got {len(games)}"
+        g = games[0]
+        # CAR @ ARI at Tom Benson Hall of Fame Stadium
+        assert g["away_team"]["abbr"] == "CAR"
+        assert g["home_team"]["abbr"] == "ARI"
+        assert "Tom Benson" in (g.get("venue_name") or "")
+        # Aug 6/7 2026 (UTC), Thursday primetime → TNF
+        assert g.get("primetime") == "TNF", f"expected primetime=TNF, got {g.get('primetime')}"
+        assert (g.get("date") or "").startswith("2026-08")
+        assert g.get("seasontype") == 1
+
+    def test_2026_pre_w3_has_16_games_in_aug_2026(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"year": 2026, "seasontype": 1, "week": 3},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert len(games) == 16, f"expected 16 Pre W3 2026 games, got {len(games)}"
+        # Every date must start with 2026 and month should be 08
+        for g in games:
+            d = g.get("date") or ""
+            assert d.startswith("2026-08"), f"Pre W3 date must be Aug 2026, got {d}: {g}"
+            assert g.get("seasontype") == 1
+            assert g.get("week") == 3
+
+    def test_games_include_venue_and_primetime_fields(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"year": 2026, "seasontype": 2, "week": 1},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert len(games) >= 15
+        for g in games:
+            # Required enrichment fields present (may be None but the key must exist)
+            for k in ("date", "venue_name", "venue_city", "venue_state",
+                      "venue_country", "network", "primetime", "seasontype", "week"):
+                assert k in g, f"missing {k} in game {g.get('id')}"
+            # date must be an ISO 8601 UTC timestamp
+            assert isinstance(g["date"], str) and g["date"].endswith("Z"), (
+                f"date not ISO 8601 UTC: {g['date']}"
+            )
+            # venue_name should be populated for real games
+            assert g["venue_name"], f"venue_name empty for {g.get('id')}"
+
+    def test_2026_reg_w1_has_int_snf_mnf_badges(self, api_client):
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"year": 2026, "seasontype": 2, "week": 1},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        # INT game: SF @ LAR at Melbourne Cricket Ground
+        intl = next(
+            (g for g in games if g.get("primetime") == "INT"),
+            None,
+        )
+        assert intl is not None, "no INT-tagged game found in 2026 Reg W1"
+        assert intl["away_team"]["abbr"] == "SF" and intl["home_team"]["abbr"] == "LAR"
+        assert "Melbourne" in (intl.get("venue_name") or "")
+        assert intl.get("venue_country") == "Australia"
+
+        # SNF: DAL @ NYG Sunday primetime
+        snf = next((g for g in games if g.get("primetime") == "SNF"), None)
+        assert snf is not None, "no SNF-tagged game found in 2026 Reg W1"
+
+        # MNF: DEN @ KC
+        mnf = next((g for g in games if g.get("primetime") == "MNF"), None)
+        assert mnf is not None, "no MNF-tagged game found in 2026 Reg W1"
+        assert mnf["away_team"]["abbr"] == "DEN" and mnf["home_team"]["abbr"] == "KC"
+
+    def test_2023_reg_w1_regression_still_works(self, api_client):
+        """Regression: 2023 W1 must still return 16 FINAL DET@KC 21-20."""
+        r = api_client.get(
+            f"{BASE_URL}/api/nfl/games",
+            params={"year": 2023, "seasontype": 2, "week": 1},
+        )
+        assert r.status_code == 200
+        games = r.json()
+        assert len(games) >= 15
+        finals = [g for g in games if g["status"] == "FINAL"]
+        assert len(finals) >= 15
+        opener = next(
+            (g for g in games if g["away_team"]["abbr"] == "DET" and g["home_team"]["abbr"] == "KC"),
+            None,
+        )
+        assert opener is not None
+        assert opener["away_score"] == 21 and opener["home_score"] == 20
+
+
 class TestAuthGuards:
     def test_me_without_auth_401(self):
         r = requests.get(f"{BASE_URL}/api/auth/me")

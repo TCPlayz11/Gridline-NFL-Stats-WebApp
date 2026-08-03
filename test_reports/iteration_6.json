@@ -1,0 +1,57 @@
+{
+  "summary": "Iteration 6 PASS — HOF preseason filter + venue/primetime enrichment + timezone picker all verified end-to-end. Backend: /api/nfl/games?year=2026&seasontype=2&week=1 returns exactly 16 SCHEDULED regular-season games with NO Tom Benson venue. /api/nfl/games?year=2026&seasontype=1&week=1 returns exactly 1 HOF game CAR @ ARI at Tom Benson Hall of Fame Stadium with primetime=TNF. /api/nfl/games?year=2026&seasontype=1&week=3 returns 16 preseason W3 events all dated 2026-08 (Aug). Every game object now carries date (ISO UTC), venue_name, venue_city, venue_state, venue_country, network, primetime, seasontype, week fields. 2026 Reg W1 has INT (SF@LAR Melbourne AUS), SNF (DAL@NYG), MNF (DEN@KC) badges. 2023 W1 regression: 16 FINAL games with DET@KC 21-20 confirmed. 2024 leaders regression: Joe Burrow #1 (4918 yds). Frontend: /scores defaults to Season=2026 seasontype=Reg week=1; 16 game-card renders with data-testid=game-datetime-* (e.g. 'Wed, Sep 9 · 8:20 PM EDT'), data-testid=venue-* (map-pin + full venue line), and 3 primetime badges (INT/SNF/MNF). Switching to Pre auto-selects W1 -> renders exactly 1 game card with Tom Benson Hall of Fame Stadium and TNF badge. Pre W3 renders 16 cards with 16/16 datetime elements showing 'Aug' dates. Switching between Reg/Post views has NO 'Tom Benson' text anywhere. Settings /settings has data-testid=timezone-picker with 5 buttons (tz-et/ct/mt/pt/loc); default is Eastern. Clicking tz-pt writes 'America/Los_Angeles' to localStorage['gridline-timezone'] and the NE@SEA game correctly shifts from '8:20 PM EDT' to '5:20 PM PDT'. Clicking tz-et restores 'America/New_York' and time reverts to EDT. Home page and /player/{id} regression both work.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "espn_client.espn_games line 55-57 correctly filters events whose season.type doesn't match the requested seasontype — this is what stops the HOF game (ESPN classifies it as seasontype=1) from leaking into Reg W1 when a client requests seasontype=2. Consider also filtering by requested week when ESPN returns cross-week events (not observed in current data but a defensive addition).",
+    "_primetime_tag uses a fixed UTC-5 offset for ET classification — during DST (Mar-Nov) this can misclassify edge-case games whose ET local time straddles 6pm by ~1 hour. Acceptable per review note ('some Thursday/Monday games may not carry a primetime tag ... this is acceptable'), but a proper zoneinfo-based conversion would eliminate the edge case entirely.",
+    "Scores.jsx line 46-48: 'if (year && year !== NOW_YEAR) params.year = year;' is immediately followed by 'if (year) params.year = year;' — the first line is dead code. Harmless but should be removed for clarity.",
+    "timezone.js formatGameDate: when tz==='local', it passes undefined to Intl.DateTimeFormat which uses the browser's zone — correct behavior. tzShort for 'local' will show whatever Intl returns (e.g. 'GMT+5:30'), which may look odd; consider showing 'LOC' or the resolved short name explicitly."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {
+    "backend": "100% (43/43 pytest cases pass — includes 6 new TestSeasonTypeFilteringAndEnrichment cases and existing 37 regression cases)",
+    "frontend": "100% (all Scores + Settings + regression flows verified: default 2026 Reg W1 state, HOF filtering into Pre W1, Pre W3 Aug 2026 dates, primetime badges INT/SNF/MNF/TNF, tz picker 5 buttons, PT->PDT and ET->EDT conversion, /leaders 2024 Burrow, /player/{id} Mahomes)"
+  },
+  "test_credentials": "N/A — no auth exercised.",
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend suite is now 43 total pytest cases in /app/backend/tests/backend_test.py. New class TestSeasonTypeFilteringAndEnrichment covers HOF filter + venue/primetime + INT/SNF/MNF badges + 2023 regression. Run: cd /app/backend && REACT_APP_BACKEND_URL=https://gridline-ai.preview.emergentagent.com python -m pytest tests/backend_test.py -v. Frontend data-testids exercised for iteration 6: timezone-picker, tz-et, tz-ct, tz-mt, tz-pt, tz-loc, game-datetime-{id}, venue-{id}, primetime-{gameId}, seasontype-1/2/3, week-N, post-round-wc. localStorage key: gridline-timezone. Key observations: HOF game id 401873271, NE@SEA game id 401872656 (2026-09-10T00:20Z -> 8:20 PM EDT / 5:20 PM PDT), SF@LAR Melbourne id 401872657, DEN@KC MNF id 401872931, DAL@NYG SNF id 401872930.",
+  "verified_capabilities": {
+    "backend_hof_filtered_from_reg_w1": "verified: 16 games, none with 'Tom Benson' venue",
+    "backend_hof_only_game_in_pre_w1": "verified: 1 game CAR@ARI Tom Benson, primetime=TNF",
+    "backend_pre_w3_16_games_aug_2026": "verified: all 16 dates start with 2026-08",
+    "backend_venue_primetime_fields_present": "verified: date/venue_name/venue_city/venue_state/venue_country/network/primetime/seasontype/week all present on every game",
+    "backend_int_snf_mnf_tags": "verified: SF@LAR INT + Australia, DAL@NYG SNF, DEN@KC MNF",
+    "backend_2023_w1_regression": "verified: 16 FINAL, DET@KC 21-20",
+    "backend_2024_leaders_burrow": "verified: Joe Burrow #1 passing 4918 yds",
+    "frontend_default_state_reg_w1_2026": "verified: seasontype-2 and week-1 both data-active=true on load",
+    "frontend_tom_benson_absent_reg_view": "verified: 'Tom Benson' not in DOM on 2026 Reg W1 or Post view",
+    "frontend_tom_benson_in_pre_w1": "verified: 1 game card with Tom Benson venue + TNF badge",
+    "frontend_pre_w3_aug_dates": "verified: 16 cards, all datetime elements contain 'Aug'",
+    "frontend_primetime_badges_scores": "verified: INT, SNF, MNF badges on Reg W1; TNF badge on Pre W1 HOF game",
+    "frontend_venue_line_and_datetime": "verified: sample 'Lumen Field · Seattle, WA' with map-pin, sample datetime 'Wed, Sep 9 · 8:20 PM EDT'",
+    "frontend_timezone_picker_5_buttons": "verified: tz-et/ct/mt/pt/loc all present, default Eastern",
+    "frontend_tz_pt_conversion": "verified: NE@SEA text shifts from '8:20 PM EDT' to '5:20 PM PDT' after clicking tz-pt",
+    "frontend_tz_et_restore": "verified: localStorage='America/New_York' + EDT text restored",
+    "regression_leaders_2024": "verified: /leaders?year=2024 renders Joe Burrow",
+    "regression_home_page": "verified: / returns 200 with 'Around the league' + Live scores + Stat leaders cards",
+    "regression_player_page": "verified: /player/3139477 renders Patrick Mahomes profile with career/regular season stats"
+  },
+  "rca of the issue": "N/A — this iteration is a feature-testing pass; both reported bugs (HOF leak into Reg/Post and preseason showing 2025 data) are fixed and verified. The fix relies on (a) espn_client.espn_games explicitly filtering events whose ESPN season.type != requested seasontype (line 55-57), and (b) the 'dates' param (from iteration 5) actually addressing the correct season year on ESPN's scoreboard. Enrichment adds venue/network/primetime tag derived from _primetime_tag helper which classifies TNF/SNF/MNF via a rough UTC-5 conversion and INT via venue country != USA. Timezone picker uses Intl.DateTimeFormat with an IANA zone stored in localStorage['gridline-timezone']."
+}

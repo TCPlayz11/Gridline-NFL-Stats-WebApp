@@ -51,6 +51,10 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
     games = []
     for i, ev in enumerate(data["events"]):
         try:
+            # Filter out stray events with wrong season type when a specific seasontype was requested
+            event_st = (ev.get("season") or {}).get("type")
+            if seasontype and event_st and event_st != seasontype:
+                continue
             comp = ev["competitions"][0]
             competitors = comp["competitors"]
             home = next(c for c in competitors if c["homeAway"] == "home")
@@ -72,6 +76,16 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
             away_team = _team(away["team"]["abbreviation"])
             if not home_team or not away_team:
                 continue
+
+            # Venue + broadcast enrichment
+            venue = comp.get("venue") or {}
+            venue_addr = venue.get("address") or {}
+            broadcasts = comp.get("broadcasts") or []
+            network = None
+            if broadcasts:
+                names = broadcasts[0].get("names") or []
+                network = names[0] if names else None
+
             games.append({
                 "id": ev.get("id", f"e{i}"),
                 "home": home_team["id"],
@@ -83,10 +97,46 @@ async def espn_games(week: Optional[int] = None, seasontype: Optional[int] = Non
                 "clock": clock,
                 "home_team": home_team,
                 "away_team": away_team,
+                "date": ev.get("date"),  # ISO 8601 UTC
+                "venue_name": venue.get("fullName"),
+                "venue_city": venue_addr.get("city"),
+                "venue_state": venue_addr.get("state"),
+                "venue_country": venue_addr.get("country"),
+                "network": network,
+                "primetime": _primetime_tag(ev.get("date"), venue_addr.get("country")),
+                "seasontype": event_st,
+                "week": (ev.get("week") or {}).get("number"),
             })
         except Exception:
             continue
     return games
+
+
+def _primetime_tag(iso_date: Optional[str], country: Optional[str]) -> Optional[str]:
+    """Return TNF/SNF/MNF/INT or None based on date + venue country."""
+    if country and country.upper() != "USA":
+        return "INT"
+    if not iso_date:
+        return None
+    try:
+        from datetime import datetime, timezone
+        dt_utc = datetime.fromisoformat(iso_date.replace("Z", "+00:00"))
+        # Convert to US Eastern (UTC-5 std / UTC-4 dst) — use fixed -5 for simplicity of classification
+        et_hour = (dt_utc.hour - 5) % 24
+        dow = dt_utc.strftime("%a")
+        # Rough day rollover: if UTC hour < 5 the ET date is the previous day
+        if dt_utc.hour < 5:
+            from datetime import timedelta
+            dow = (dt_utc - timedelta(days=1)).strftime("%a")
+        if dow == "Thu" and et_hour >= 18:
+            return "TNF"
+        if dow == "Sun" and et_hour >= 18:
+            return "SNF"
+        if dow == "Mon" and et_hour >= 18:
+            return "MNF"
+    except Exception:
+        return None
+    return None
 
 
 # ---------- standings ----------

@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { LogOut, Sun, Moon, Palette, Check, ChevronDown, Sparkles, Eye, EyeOff } from "lucide-react";
+import { LogOut, Sun, Moon, Palette, Check, ChevronDown, Sparkles, Eye, EyeOff, Clock } from "lucide-react";
 import PageHeader from "../components/gridline/PageHeader";
 import TeamBadge from "../components/gridline/TeamBadge";
 import { useApp } from "../context/AppContext";
 import { logout } from "../lib/api";
 import { toast } from "sonner";
+import { TIMEZONES } from "../lib/timezone";
 
 const DIVISIONS = ["AFC East", "AFC North", "AFC South", "AFC West", "NFC East", "NFC North", "NFC South", "NFC West"];
 
 export default function Settings() {
-  const { user, setUser, favoriteTeam, setFavoriteTeam, theme, setTheme, teams, anthropicKey, setAnthropicKey } = useApp();
+  const { user, setUser, favoriteTeam, setFavoriteTeam, theme, setTheme, teams, anthropicKey, setAnthropicKey, timezone, setTimezone } = useApp();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [keyInput, setKeyInput] = useState(anthropicKey || "");
   const [showKey, setShowKey] = useState(false);
@@ -79,6 +80,29 @@ export default function Settings() {
           <ThemeChip active={theme === "light"} onClick={() => setTheme("light")} icon={<Sun size={16} />} label="Light" testid="theme-light" />
           <ThemeChip active={theme === "dark"} onClick={() => setTheme("dark")} icon={<Moon size={16} />} label="Dark" testid="theme-dark" />
           <ThemeChip active={theme === "team"} onClick={() => setTheme("team")} icon={<Palette size={16} />} label="Team" testid="theme-team" />
+        </div>
+      </div>
+
+      {/* Timezone */}
+      <div className="px-5 mt-6">
+        <div className="team-hero-sub text-[11px] font-bold uppercase tracking-wider mb-2 flex items-center gap-1" style={{ color: "var(--grid-text-2)" }}>
+          <Clock size={12} /> Time zone
+        </div>
+        <div className="ios-card p-2 grid grid-cols-5 gap-1" data-testid="timezone-picker">
+          {TIMEZONES.map((tz) => (
+            <button
+              key={tz.id}
+              onClick={() => { setTimezone(tz.id); toast.success(`Time zone: ${tz.label}`); }}
+              data-testid={`tz-${tz.short.toLowerCase()}`}
+              className="tap py-2 rounded-2xl flex flex-col items-center gap-0.5 font-semibold transition"
+              style={timezone === tz.id
+                ? { background: "var(--accent-soft)", color: "var(--accent)" }
+                : { color: "var(--grid-text-2)" }}
+            >
+              <span className="text-xs font-extrabold">{tz.short}</span>
+              <span className="text-[10px]">{tz.label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
