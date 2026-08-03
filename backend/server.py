@@ -170,10 +170,10 @@ async def get_games(week: Optional[int] = None, seasontype: Optional[int] = None
 
 @api_router.get("/nfl/leaders/{category}")
 async def get_leaders(category: str, year: Optional[int] = None, metric: str = "yds"):
-    if category not in {"passing", "rushing", "receiving"}:
+    if category not in {"passing", "rushing", "receiving", "kicking", "defense", "punting"}:
         raise HTTPException(status_code=404, detail="Unknown category")
-    if metric not in {"yds", "td"}:
-        raise HTTPException(status_code=400, detail="metric must be 'yds' or 'td'")
+    if metric not in {"yds", "td", "rating", "rec", "totalPoints", "sacks", "tackles", "int", "pd", "puntYds"}:
+        raise HTTPException(status_code=400, detail="unsupported metric")
     result = await espn_leaders(category, year=year, metric=metric)
     return result or {"rows": [], "source_year": None, "metric": metric}
 

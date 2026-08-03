@@ -245,10 +245,24 @@ async def _resolve_ref(ref: str):
 
 
 async def espn_leaders(category: str, year: Optional[int] = None, metric: str = "yds"):
-    # metric = "yds" or "td"
-    yd_map = {"passing": "passingYards", "rushing": "rushingYards", "receiving": "receivingYards"}
-    td_map = {"passing": "passingTouchdowns", "rushing": "rushingTouchdowns", "receiving": "receivingTouchdowns"}
-    target = (td_map if metric == "td" else yd_map).get(category)
+    # metric selects the ESPN stat category to fetch based on category
+    CATS = {
+        ("passing", "yds"):    "passingYards",
+        ("passing", "td"):     "passingTouchdowns",
+        ("passing", "rating"): "quarterbackRating",
+        ("rushing", "yds"):    "rushingYards",
+        ("rushing", "td"):     "rushingTouchdowns",
+        ("receiving", "yds"):  "receivingYards",
+        ("receiving", "td"):   "receivingTouchdowns",
+        ("receiving", "rec"):  "receptions",
+        ("kicking", "totalPoints"): "totalPoints",
+        ("defense", "sacks"):   "sacks",
+        ("defense", "tackles"): "totalTackles",
+        ("defense", "int"):     "interceptions",
+        ("defense", "pd"):      "passesDefended",
+        ("punting", "puntYds"): "puntYards",
+    }
+    target = CATS.get((category, metric))
     if not target:
         return None
     explicit = year is not None
@@ -276,7 +290,6 @@ async def _fetch_leaders(target: str, year: int, metric: str = "yds"):
         return None
 
     leaders = cat["leaders"][:10]
-    value_key = "td" if metric == "td" else "yds"
 
     async def fetch_row(i, l):
         ath_ref = (l.get("athlete") or {}).get("$ref")
@@ -291,11 +304,16 @@ async def _fetch_leaders(target: str, year: int, metric: str = "yds"):
         ath = await _resolve_ref(ath_ref) if ath_ref else None
         name = (ath or {}).get("displayName") or (ath or {}).get("fullName") or ""
         player_id = (ath or {}).get("id")
+        raw_value = l.get("value", 0)
+        try:
+            value = int(float(raw_value)) if metric != "rating" else round(float(raw_value), 1)
+        except Exception:
+            value = raw_value
         return {
             "rank": i + 1,
             "name": name,
             "team": t["id"] if t else None,
-            value_key: int(float(l.get("value", 0))),
+            "value": value,
             "team_info": t,
             "player_id": str(player_id) if player_id else None,
         }
